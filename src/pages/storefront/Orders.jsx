@@ -69,26 +69,28 @@ export default function Orders() {
   };
 
   const isStaff = currentUser?.role === 'manager' || currentUser?.role === 'admin';
+  const [staffViewAll, setStaffViewAll] = useState(false);
 
   // STRICT PRIVACY ISOLATION: Normal students ONLY see their own orders
   const myOrders = orders.filter(order => {
-    if (isStaff) return true; // Privileged staff see all orders for hostel fulfillment
+    // Staff fulfillment mode: only show all orders if explicitly toggled on
+    if (isStaff && staffViewAll) return true;
 
-    // 1. Matched by device order history
-    if (myOrderIds.includes(order.id)) return true;
+    // 1. Matched by device order history (placed on this phone/browser)
+    if (myOrderIds && myOrderIds.includes(order.id)) return true;
 
     // 2. Matched by recent checkout success param
     if (successOrderId && order.id === successOrderId) return true;
 
-    // 3. Matched by student UID
+    // 3. Matched by verified student UID (strictly >= 5 chars, never blank)
     const studentUid = (currentUser?.uid || deliveryInfo?.uid || '').trim().toLowerCase();
     const orderUid = (order.customer?.uid || '').trim().toLowerCase();
-    if (studentUid && orderUid && studentUid === orderUid) return true;
+    if (studentUid && orderUid && studentUid.length >= 5 && studentUid === orderUid) return true;
 
-    // 4. Matched by student WhatsApp number
+    // 4. Matched by 10-digit WhatsApp number (strictly 10 digits, never placeholder)
     const studentPhone = (currentUser?.phone || deliveryInfo?.whatsapp || '').replace(/\D/g, '');
     const orderPhone = (order.customer?.phone || '').replace(/\D/g, '');
-    if (studentPhone && orderPhone && studentPhone.length === 10 && studentPhone === orderPhone) return true;
+    if (studentPhone && orderPhone && studentPhone.length === 10 && orderPhone.length === 10 && studentPhone === orderPhone) return true;
 
     return false;
   });
@@ -142,14 +144,23 @@ export default function Orders() {
 
         {/* Staff Privileged Notice if in staff mode */}
         {isStaff && (
-          <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-between text-xs text-purple-300">
+          <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-purple-300">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-purple-400" />
-              <span><strong>Staff Logistics Mode Active:</strong> Showing all campus orders for fulfillment.</span>
+              <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
+              <span>
+                <strong>Staff Logistics Mode ({currentUser?.role?.toUpperCase()}):</strong>{' '}
+                {staffViewAll ? 'Showing all campus orders for fulfillment.' : 'Showing only your personal device orders.'}
+              </span>
             </div>
-            <span className="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 font-mono font-bold">
-              {currentUser.role.toUpperCase()}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setStaffViewAll(!staffViewAll)}
+                className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-bold text-[11px] transition-colors cursor-pointer border border-purple-500/40"
+              >
+                {staffViewAll ? 'Switch to My Orders Only' : 'Show All Campus Orders'}
+              </button>
+            </div>
           </div>
         )}
 
