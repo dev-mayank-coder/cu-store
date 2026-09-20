@@ -25,7 +25,13 @@ app.use(cors({
     }
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-webhook-signature', 'x-webhook-timestamp', 'x-cashfree-signature', 'x-admin-key']
+  allowedHeaders: [
+    'Content-Type', 'Authorization', 
+    'x-webhook-signature', 'x-webhook-timestamp', 
+    'x-cashfree-signature', 'x-cashfree-app-id', 
+    'x-cashfree-secret-key', 'x-cashfree-mode', 
+    'x-admin-key'
+  ]
 }));
 
 // 1. Strict Request Screening: Prevent any traversal or access to .env, .sql, .git, .config
@@ -404,8 +410,16 @@ const handleCreateCashfreeOrder = async (req, res) => {
       customer_phone: safePhone.length === 10 ? safePhone : '9999999999'
     };
 
+    // Dynamic credentials check (from request headers, payload gatewayConfig, or server env)
+    const activeAppId = req.headers['x-cashfree-app-id'] || req.body?.gatewayConfig?.appId || cashfreeAppId;
+    const activeSecretKey = req.headers['x-cashfree-secret-key'] || req.body?.gatewayConfig?.secretKey || cashfreeSecretKey;
+    const activeMode = (req.headers['x-cashfree-mode'] || req.body?.gatewayConfig?.mode || cashfreeMode || 'sandbox').toLowerCase();
+    const activeApiBase = activeMode === 'production' 
+      ? 'https://api.cashfree.com/pg' 
+      : 'https://sandbox.cashfree.com/pg';
+
     // If official Cashfree credentials are configured, call Cashfree PG API
-    if (cashfreeAppId && cashfreeSecretKey) {
+    if (activeAppId && activeSecretKey && activeAppId !== 'TEST1029384756') {
       try {
         const cfPayload = {
           order_id: safeOrderId,
@@ -419,12 +433,12 @@ const handleCreateCashfreeOrder = async (req, res) => {
           order_note: 'CU Campus Store Order'
         };
 
-        const cfRes = await fetch(`${cashfreeApiBase}/orders`, {
+        const cfRes = await fetch(`${activeApiBase}/orders`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-client-id': cashfreeAppId,
-            'x-client-secret': cashfreeSecretKey,
+            'x-client-id': activeAppId,
+            'x-client-secret': activeSecretKey,
             'x-api-version': '2023-08-01',
             'Accept': 'application/json'
           },
@@ -502,8 +516,13 @@ const handleVerifyCashfreePayment = async (req, res) => {
     const targetOrderId = orderId || razorpay_order_id;
     const targetPaymentId = cfPaymentId || razorpay_payment_id || `cf_pay_${Date.now()}`;
 
+    const activeAppId = req.headers['x-cashfree-app-id'] || req.body?.gatewayConfig?.appId || cashfreeAppId;
+    const activeSecretKey = req.headers['x-cashfree-secret-key'] || req.body?.gatewayConfig?.secretKey || cashfreeSecretKey;
+    const activeMode = (req.headers['x-cashfree-mode'] || req.body?.gatewayConfig?.mode || cashfreeMode || 'sandbox').toLowerCase();
+    const activeApiBase = activeMode === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg';
+
     // If Cashfree keys are not configured or order is simulator, verify gracefully
-    if (!cashfreeAppId || !cashfreeSecretKey || !targetOrderId || targetOrderId.includes('sim_') || targetOrderId.includes('preview_')) {
+    if (!activeAppId || !activeSecretKey || activeAppId === 'TEST1029384756' || !targetOrderId || targetOrderId.includes('sim_') || targetOrderId.includes('preview_')) {
       return res.json({
         success: true,
         verified: true,
@@ -515,11 +534,11 @@ const handleVerifyCashfreePayment = async (req, res) => {
 
     // Query official Cashfree Orders API for verification
     try {
-      const cfRes = await fetch(`${cashfreeApiBase}/orders/${encodeURIComponent(targetOrderId)}/payments`, {
+      const cfRes = await fetch(`${activeApiBase}/orders/${encodeURIComponent(targetOrderId)}/payments`, {
         method: 'GET',
         headers: {
-          'x-client-id': cashfreeAppId,
-          'x-client-secret': cashfreeSecretKey,
+          'x-client-id': activeAppId,
+          'x-client-secret': activeSecretKey,
           'x-api-version': '2023-08-01',
           'Accept': 'application/json'
         }
@@ -538,7 +557,7 @@ const handleVerifyCashfreePayment = async (req, res) => {
             paymentId: String(successfulPayment.cf_payment_id || successfulPayment.payment_id),
             orderId: targetOrderId,
             paymentMethod: successfulPayment.payment_group || 'cashfree',
-            mode: cashfreeMode === 'production' ? 'production' : 'sandbox'
+            mode: activeMode === 'production' ? 'production' : 'sandbox'
           });
         }
       }
@@ -612,6 +631,70 @@ const handleCashfreeWebhook = (req, res) => {
 // POST /api/cashfree-webhook & /api/webhook
 app.post('/api/cashfree-webhook', handleCashfreeWebhook);
 app.post('/api/webhook', handleCashfreeWebhook);
+
+// POST /api/test-cashfree-connection - Verify Cashfree API credentials
+app.post('/api/test-cashfree-connection', async (req, res) => {
+  try {
+    const { appId, secretKey, mode = 'sandbox' } = req.body || {};
+    const testAppId = appId || req.headers['x-cashfree-app-id'] || cashfreeAppId;
+    const testSecretKey = secretKey || req.headers['x-cashfree-secret-key'] || cashfreeSecretKey;
+    const targetMode = (mode || req.headers['x-cashfree-mode'] || cashfreeMode || 'sandbox').toLowerCase();
+    const targetApiBase = targetMode === 'production' 
+      ? 'https://api.cashfree.com/pg' 
+      : 'https://sandbox.cashfree.com/pg';
+
+    if (!testAppId || !testSecretKey || testAppId === 'TEST1029384756') {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter both a valid Cashfree App ID and Secret Key.'
+      });
+    }
+
+    const testOrderId = `test_ping_${Date.now()}`;
+    const cfRes = await fetch(`${targetApiBase}/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-client-id': testAppId,
+        'x-client-secret': testSecretKey,
+        'x-api-version': '2023-08-01',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        order_id: testOrderId,
+        order_amount: 1.00,
+        order_currency: 'INR',
+        customer_details: {
+          customer_id: 'test_student_ping',
+          customer_phone: '9999999999'
+        },
+        order_note: 'Connection test ping'
+      })
+    });
+
+    const cfData = await cfRes.json();
+
+    if (cfRes.ok && cfData.payment_session_id) {
+      return res.json({
+        success: true,
+        mode: targetMode,
+        message: `Successfully connected to Cashfree ${targetMode.toUpperCase()}! Official Checkout Modal is active and ready.`
+      });
+    } else {
+      const errMsg = cfData.message || (cfRes.status === 401 ? 'Authentication failed: Invalid App ID or Secret Key' : `Cashfree error HTTP ${cfRes.status}`);
+      return res.status(400).json({
+        success: false,
+        mode: targetMode,
+        error: errMsg
+      });
+    }
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: `Connection error: ${err.message}`
+    });
+  }
+});
 
 // ==============================================================================
 // Product Catalog Endpoints (Public Read, Protected Admin Update)

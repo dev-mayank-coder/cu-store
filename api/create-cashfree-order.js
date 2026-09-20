@@ -49,10 +49,10 @@ export default async function handler(req, res) {
       });
     }
 
-    const cashfreeAppId = process.env.CASHFREE_APP_ID || process.env.VITE_CASHFREE_APP_ID;
-    const cashfreeSecretKey = process.env.CASHFREE_SECRET_KEY || process.env.VITE_CASHFREE_SECRET_KEY;
-    const cashfreeMode = (process.env.CASHFREE_MODE || process.env.VITE_CASHFREE_MODE || 'sandbox').toLowerCase();
-    const cashfreeApiBase = cashfreeMode === 'production' 
+    const activeAppId = req.headers['x-cashfree-app-id'] || req.body?.gatewayConfig?.appId || process.env.CASHFREE_APP_ID || process.env.VITE_CASHFREE_APP_ID;
+    const activeSecretKey = req.headers['x-cashfree-secret-key'] || req.body?.gatewayConfig?.secretKey || process.env.CASHFREE_SECRET_KEY || process.env.VITE_CASHFREE_SECRET_KEY;
+    const activeMode = (req.headers['x-cashfree-mode'] || req.body?.gatewayConfig?.mode || process.env.CASHFREE_MODE || process.env.VITE_CASHFREE_MODE || 'sandbox').toLowerCase();
+    const cashfreeApiBase = activeMode === 'production' 
       ? 'https://api.cashfree.com/pg' 
       : 'https://sandbox.cashfree.com/pg';
 
@@ -63,12 +63,12 @@ export default async function handler(req, res) {
     const safeCustomerEmail = (customer.email || `${safeCustomerId.toLowerCase()}@cuchd.in`).slice(0, 80);
 
     // If official Cashfree credentials are configured, create real official Cashfree order
-    if (cashfreeAppId && cashfreeSecretKey) {
+    if (activeAppId && activeSecretKey && activeAppId !== 'TEST1029384756') {
       const response = await fetch(`${cashfreeApiBase}/orders`, {
         method: 'POST',
         headers: {
-          'x-client-id': cashfreeAppId,
-          'x-client-secret': cashfreeSecretKey,
+          'x-client-id': activeAppId,
+          'x-client-secret': activeSecretKey,
           'x-api-version': '2023-08-01',
           'Content-Type': 'application/json',
           'Accept': 'application/json'
