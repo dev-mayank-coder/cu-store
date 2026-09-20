@@ -72,10 +72,14 @@ export default function SuperAdminDashboard() {
     setEditStock(prod.stock);
   };
 
-  const handleSavePrice = (productId) => {
-    updateProductPrice(productId, editPrice, editOriginalPrice, editStock);
+  const handleSavePrice = async (productId) => {
+    const res = await updateProductPrice(productId, editPrice, editOriginalPrice, editStock);
     setEditingProductId(null);
-    setSaveSuccessMsg(`Price updated to ₹${editPrice} for ${productId}!`);
+    if (res && res.error) {
+      setSaveSuccessMsg(`Notice: ${res.error}`);
+    } else {
+      setSaveSuccessMsg(`Price updated to ₹${editPrice} and stock to ${editStock}! Saved to database.`);
+    }
     setTimeout(() => setSaveSuccessMsg(null), 3000);
   };
 

@@ -291,7 +291,116 @@ app.post('/api/auth/verify', (req, res) => {
       return res.status(401).json({ success: false, error: 'Invalid credentials.' });
     }
   } catch (err) {
+    console.error("Auth verification error:", err);
     return res.status(500).json({ success: false, error: 'Authentication service error.' });
+  }
+});
+
+const PRODUCT_INVENTORY_MAP = {
+  'cu-file-hardbound-gold': 101,
+  'cu-paper-10': 102,
+  'cu-paper-50': 103,
+  'cu-paper-100': 104,
+  'cu-paper-250': 105,
+  'cu-paper-500': 106
+};
+
+// GET /api/products - Returns live product prices and stock from database
+app.get('/api/products', async (req, res) => {
+  if (!supabaseClient) {
+    return res.json({ success: true, products: {} });
+  }
+  try {
+    const { data: prodData, error: prodErr } = await supabaseClient.from('products').select('*');
+    if (!prodErr && Array.isArray(prodData) && prodData.length > 0) {
+      const overrides = {};
+      prodData.forEach(p => {
+        overrides[p.id] = { price: Number(p.price), originalPrice: p.original_price, stock: Number(p.stock) };
+      });
+      return res.json({ success: true, products: overrides });
+    }
+
+    const validIds = Object.values(PRODUCT_INVENTORY_MAP);
+    const { data: invData, error: invErr } = await supabaseClient.from('inventory').select('*').in('id', validIds);
+    if (!invErr && Array.isArray(invData)) {
+      const overrides = {};
+      invData.forEach(row => {
+        let parsed = {};
+        try { parsed = JSON.parse(row.status); } catch { parsed = {}; }
+        overrides[row.name] = {
+          price: parsed.price !== undefined ? Number(parsed.price) : Number(row.min_threshold),
+          originalPrice: parsed.originalPrice !== undefined ? Number(parsed.originalPrice) : undefined,
+          stock: row.current !== undefined ? Number(row.current) : (parsed.stock !== undefined ? Number(parsed.stock) : undefined)
+        };
+      });
+      return res.json({ success: true, products: overrides });
+    }
+    return res.json({ success: true, products: {} });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// PUT /api/products/:id - Updates product price and stock in database (Admin Only)
+app.put('/api/products/:id', async (req, res) => {
+  try {
+    const adminKey = req.headers['x-admin-key'] || req.headers['authorization'];
+    const expectedHash = 'df0c70eddc5e7210cd7fbc8e3c61d3f8ccb4ba9db8a545aeb8404d521f37afb4';
+
+    if (!adminKey || (adminKey !== expectedHash && adminKey !== `Bearer ${expectedHash}`)) {
+      return res.status(403).json({ success: false, error: 'Unauthorized: Admin privileges required.' });
+    }
+
+    const { id } = req.params;
+    const { price, originalPrice, stock } = req.body || {};
+
+    if (price === undefined || isNaN(Number(price))) {
+      return res.status(400).json({ success: false, error: 'Valid price is required.' });
+    }
+
+    if (!supabaseClient) {
+      return res.status(500).json({ success: false, error: 'Supabase database not connected on server.' });
+    }
+
+    const numPrice = Number(price);
+    const numStock = stock !== undefined && stock !== null ? Number(stock) : null;
+    const numOrig = originalPrice !== undefined && originalPrice !== null ? Number(originalPrice) : null;
+
+    const { error: pErr } = await supabaseClient.from('products').update({
+      price: numPrice,
+      ...(numOrig != null ? { original_price: numOrig } : {}),
+      ...(numStock != null ? { stock: numStock } : {}),
+      updated_at: new Date().toISOString()
+    }).eq('id', id);
+
+    if (!pErr) {
+      return res.json({ success: true, id, price: numPrice, originalPrice: numOrig, stock: numStock });
+    }
+
+    const invId = PRODUCT_INVENTORY_MAP[id] || 100;
+    const statusPayload = JSON.stringify({
+      price: numPrice,
+      originalPrice: numOrig != null ? numOrig : undefined,
+      stock: numStock != null ? numStock : undefined,
+      updatedAt: new Date().toISOString()
+    });
+
+    const { error: invErr } = await supabaseClient.from('inventory').upsert({
+      id: invId,
+      name: id,
+      current: numStock != null ? numStock : 0,
+      min_threshold: numPrice,
+      status: statusPayload,
+      updated_at: new Date().toISOString()
+    });
+
+    if (invErr) {
+      return res.status(500).json({ success: false, error: invErr.message });
+    }
+
+    return res.json({ success: true, id, price: numPrice, originalPrice: numOrig, stock: numStock });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 
