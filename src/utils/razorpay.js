@@ -63,6 +63,8 @@ export const loadRazorpayScript = () => {
  */
 export const openRazorpayCheckout = async ({
   amount,
+  items,
+  deliverySlot,
   orderId,
   customerName = "Student",
   customerEmail,
@@ -91,6 +93,8 @@ export const openRazorpayCheckout = async ({
     try {
       const backendOrder = await createRazorpayOrderApi({
         amount,
+        items,
+        deliverySlot,
         notes: { hostel, room, uid, customerName }
       });
       if (backendOrder?.success && backendOrder?.orderId && !backendOrder.isMock) {

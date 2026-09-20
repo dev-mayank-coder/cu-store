@@ -41,7 +41,7 @@ export async function checkBackendHealth() {
  * Call Backend to create official Razorpay Order ID
  * If backend is unavailable, gracefully falls back to client checkout for preview
  */
-export async function createRazorpayOrderApi({ amount, receipt, notes = {} }) {
+export async function createRazorpayOrderApi({ amount, items, deliverySlot, receipt, notes = {} }) {
   const baseUrl = getApiBaseUrl();
   try {
     const res = await fetch(`${baseUrl}/api/create-razorpay-order`, {
@@ -52,6 +52,8 @@ export async function createRazorpayOrderApi({ amount, receipt, notes = {} }) {
       },
       body: JSON.stringify({
         amount: Number(amount),
+        items,
+        deliverySlot,
         currency: 'INR',
         receipt: receipt || `rcpt_${Date.now().toString().slice(-8)}`,
         notes
