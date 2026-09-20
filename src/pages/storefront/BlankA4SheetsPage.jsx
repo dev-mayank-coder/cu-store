@@ -171,7 +171,7 @@ export default function BlankA4SheetsPage() {
           </div>
           <div>
             <p className="font-bold text-white">Instant Online Payment</p>
-            <p className="text-slate-400 text-[11px]">Razorpay UPI, QR & Cards</p>
+            <p className="text-slate-400 text-[11px]">Cashfree UPI, QR & Cards</p>
           </div>
         </div>
       </div>

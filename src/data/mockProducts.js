@@ -186,9 +186,9 @@ export const INITIAL_ORDERS = [
     totalAmount: 329,
     deliverySlot: "🌙 Evening Hostel Round",
     status: "delivered",
-    paymentMethod: "Razorpay (UPI / Online)",
+    paymentMethod: "Cashfree (UPI / Online)",
     paymentStatus: "Paid",
-    paymentId: "RZP-PAY-7102",
+    paymentId: "CF-PAY-7102",
     assignedRunner: "Himanshu (Zakir Runner)"
   }
 ];

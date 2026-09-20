@@ -33,11 +33,12 @@ In the **Environment Variables** section on Vercel, copy and paste these keys:
 |---|---|---|
 | `VITE_SUPABASE_URL` | `https://your-project.supabase.co` | Supabase Cloud URL |
 | `VITE_SUPABASE_ANON_KEY` | `your_supabase_anon_key_here` | Supabase Public Key |
-| `VITE_RAZORPAY_KEY_ID` | `rzp_test_1DP5mmOlF5G5ag` | Razorpay Key ID |
+| `VITE_CASHFREE_APP_ID` | `your_cashfree_app_id` | Cashfree App ID (Client ID) |
 | `VITE_API_URL` | *(Optional)* Your Render backend URL (e.g. `https://cu-store-api.onrender.com`) | Leave empty to use Vercel Serverless `/api` |
 
-*(Optional for Serverless Razorpay capture on Vercel)*:
-- `RAZORPAY_KEY_SECRET`: Your Razorpay Secret (from Razorpay Dashboard)
+*(Optional for Serverless Cashfree order creation on Vercel)*:
+- `CASHFREE_SECRET_KEY`: Your Cashfree Secret Key (from Cashfree Merchant Dashboard)
+- `CASHFREE_MODE`: `sandbox` or `production`
 
 ### Step 5: Click Deploy
 Click **Deploy**! In about 30 seconds, your site will be live with a free `https://your-project.vercel.app` domain.
@@ -63,7 +64,7 @@ npx -y vercel
 # 3. Add production environment variables:
 npx vercel env add VITE_SUPABASE_URL production
 npx vercel env add VITE_SUPABASE_ANON_KEY production
-npx vercel env add VITE_RAZORPAY_KEY_ID production
+npx vercel env add VITE_CASHFREE_APP_ID production
 
 # 4. Deploy to production:
 npx vercel --prod

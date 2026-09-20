@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { CU_HOSTELS } from '../../utils/constants';
-import { openRazorpayCheckout } from '../../utils/razorpay';
+import { openCashfreeCheckout } from '../../utils/cashfree';
 import confetti from 'canvas-confetti';
 
 const DELIVERY_SLOTS = [
@@ -78,7 +78,7 @@ export default function Checkout() {
     }
 
     setIsSubmitting(true);
-    await openRazorpayCheckout({
+    await openCashfreeCheckout({
       amount: total,
       items: cart.map(item => ({ id: item.id, quantity: item.quantity, price: item.price })),
       deliverySlot: deliveryInfo.deliverySlot,
@@ -102,7 +102,7 @@ export default function Checkout() {
       },
       onFailure: (error) => {
         setIsSubmitting(false);
-        console.error("Razorpay Payment Error:", error);
+        console.error("Cashfree Payment Error:", error);
       },
       onDismiss: () => {
         setIsSubmitting(false);
@@ -306,14 +306,14 @@ export default function Checkout() {
             <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 shadow-lg shadow-emerald-500/5 ring-1 ring-emerald-500/20 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs sm:text-sm font-black text-white">Instant Online Payment (Razorpay)</span>
+                  <span className="text-xs sm:text-sm font-black text-white">Instant Online Payment (Cashfree)</span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Official Gateway</span>
                 </div>
                 <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               </div>
 
               <p className="text-xs text-slate-300 leading-relaxed">
-                Pay securely using any UPI app (Google Pay, PhonePe, Paytm), dynamic QR Code, Debit/Credit Card, or Net Banking.
+                Pay securely using any UPI app (Google Pay, PhonePe, Paytm), dynamic QR Code, Debit/Credit Card, or Net Banking via Cashfree Payments.
               </p>
 
               <div className="pt-2 border-t border-emerald-500/20 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
@@ -381,12 +381,12 @@ export default function Checkout() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin text-slate-950" />
-                  <span>Opening Razorpay Gateway...</span>
+                  <span>Opening Cashfree Gateway...</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-5 h-5 text-slate-950" />
-                  <span>Proceed to Pay ₹{total} via Razorpay</span>
+                  <span>Proceed to Pay ₹{total} via Cashfree</span>
                 </>
               )}
             </button>

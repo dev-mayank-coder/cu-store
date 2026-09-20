@@ -9,7 +9,7 @@ import { useProducts } from '../../context/ProductContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { CU_HOSTELS, CU_DEPARTMENTS } from '../../utils/constants';
-import { getRazorpayKey, setRazorpayKey } from '../../utils/razorpay';
+import { getCashfreeAppId, setCashfreeAppId, getCashfreeMode, setCashfreeMode } from '../../utils/cashfree';
 import ProductImagePlaceholder from '../../components/cards/ProductImagePlaceholder';
 
 export default function SuperAdminDashboard() {
@@ -23,11 +23,17 @@ export default function SuperAdminDashboard() {
     updateOrder,
     deleteOrder,
     updateOrderStatus,
-    clearAllOrders
+    updateOrderPayment,
+    updateOrderRunner,
+    addOrderInternalNote,
+    clearAllOrders,
+    syncFromSupabase
   } = useCart();
   const liveMetrics = getLiveMetrics();
   
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'products' | 'hostels' | 'analytics' | 'gateway'
+  const [activeTab, setActiveTab] = useState('orders');
+  const [cashfreeAppIdInput, setCashfreeAppIdInput] = useState(() => getCashfreeAppId());
+  const [cashfreeModeInput, setCashfreeModeInput] = useState(() => getCashfreeMode()); // 'orders' | 'products' | 'hostels' | 'analytics' | 'gateway'
   const [searchQuery, setSearchQuery] = useState('');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderFilterStatus, setOrderFilterStatus] = useState('all'); // 'all' | 'paid' | 'delivered'
@@ -42,7 +48,6 @@ export default function SuperAdminDashboard() {
     status: 'paid',
     paymentStatus: 'Paid'
   });
-  const [razorpayKeyInput, setRazorpayKeyInput] = useState(() => getRazorpayKey());
 
   // Editing state for live price changing
   const [editingProductId, setEditingProductId] = useState(null);
@@ -102,9 +107,10 @@ export default function SuperAdminDashboard() {
     setTimeout(() => setSaveSuccessMsg(null), 3000);
   };
 
-  const handleSaveRazorpayKey = () => {
-    setRazorpayKey(razorpayKeyInput);
-    setSaveSuccessMsg("Razorpay Key ID updated successfully!");
+  const handleSaveCashfreeConfig = () => {
+    setCashfreeAppId(cashfreeAppIdInput);
+    setCashfreeMode(cashfreeModeInput);
+    setSaveSuccessMsg("Cashfree Gateway configuration saved successfully!");
     setTimeout(() => setSaveSuccessMsg(null), 3000);
   };
 
@@ -312,7 +318,7 @@ export default function SuperAdminDashboard() {
           { id: 'products', label: 'Product Catalog & Live Price Editor' },
           { id: 'hostels', label: 'Hostel Delivery Zones' },
           { id: 'analytics', label: 'Departmental Demand' },
-          { id: 'gateway', label: 'Razorpay Gateway' }
+          { id: 'gateway', label: 'Cashfree Gateway' }
         ].map(tab => (
           <button
             type="button"
@@ -882,55 +888,72 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
-      {/* Tab 4: Razorpay Live Gateway Configuration */}
+      {/* Tab 4: Cashfree Live Gateway Configuration */}
       {activeTab === 'gateway' && (
         <div className="bg-slate-900/90 rounded-3xl border border-slate-800 p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                <span>Razorpay Live Payment System Integration</span>
+                <span>Cashfree Payments Gateway Integration</span>
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Direct integration with Razorpay Checkout SDK for Chandigarh University student hostel orders
+                Direct integration with Cashfree Payments SDK for Chandigarh University student hostel orders
               </p>
             </div>
             <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-              ● Gateway Active
+              ● Cashfree Active
             </span>
           </div>
 
           <div className="space-y-4 max-w-2xl">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Razorpay Key ID (rzp_test_... or rzp_live_...)
-              </label>
-              <div className="flex gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Cashfree App ID (Client ID)
+                </label>
                 <input
                   type="text"
-                  value={razorpayKeyInput}
-                  onChange={(e) => setRazorpayKeyInput(e.target.value)}
-                  placeholder="rzp_test_..."
-                  className="flex-1 bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none font-mono"
+                  value={cashfreeAppIdInput}
+                  onChange={(e) => setCashfreeAppIdInput(e.target.value)}
+                  placeholder="TEST... or CF..."
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none font-mono"
                 />
-                <button
-                  type="button"
-                  onClick={handleSaveRazorpayKey}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"
-                >
-                  Save Key
-                </button>
               </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                  Gateway Environment
+                </label>
+                <select
+                  value={cashfreeModeInput}
+                  onChange={(e) => setCashfreeModeInput(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none cursor-pointer font-bold"
+                >
+                  <option value="sandbox">Sandbox (Test Mode)</option>
+                  <option value="production">Production (Live Payments)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={handleSaveCashfreeConfig}
+                className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"
+              >
+                Save Cashfree Config
+              </button>
               <p className="text-[11px] text-slate-500 mt-1.5">
-                Saved locally and used for all student checkouts with the official Razorpay Checkout SDK.
+                Saved securely and used for all student checkouts with the Cashfree Checkout SDK.
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
-              <span className="text-white font-bold block">Supported Payment Channels:</span>
+              <span className="text-white font-bold block">Supported Cashfree Channels:</span>
               <ul className="grid grid-cols-2 gap-2 text-slate-400 text-[11px]">
                 <li>• UPI (Google Pay, PhonePe, Paytm, BHIM)</li>
-                <li>• Instant Dynamic UPI QR Code</li>
+                <li>• Instant Dynamic Cashfree QR Code</li>
                 <li>• Indian & International Debit/Credit Cards</li>
                 <li>• Net Banking (50+ Indian Banks)</li>
               </ul>
