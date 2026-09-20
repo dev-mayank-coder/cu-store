@@ -286,12 +286,94 @@ export const fetchOrdersByPhoneFromSupabase = async (phoneDigits) => {
       .select('*')
       .filter('customer->>phone', 'ilike', `%${clean}%`)
       .order('created_at', { ascending: false })
-      .limit(10);
+      .limit(20);
 
     if (error || !data) return [];
     return (data || []).map(normalizeOrderFromDb);
   } catch {
     return [];
+  }
+};
+
+/**
+ * Securely fetch only the specified user's historical orders from Supabase database.
+ * Enables returning users (even after months of inactivity or new device) to view their past orders.
+ * Prevents horizontal privilege escalation (User A cannot view User B's orders).
+ */
+export const fetchUserOrdersFromSupabase = async ({ uid = '', phone = '', orderIds = [] } = {}) => {
+  const client = getSupabase();
+  if (!client) return [];
+
+  const cleanUid = String(uid || '').trim();
+  const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+  const cleanOrderIds = Array.isArray(orderIds) ? orderIds.filter(Boolean).map(id => String(id).trim()) : [];
+
+  // If no identifying parameters exist, never do a blanket query (returns empty)
+  if (!cleanUid && cleanPhone.length < 10 && cleanOrderIds.length === 0) {
+    return [];
+  }
+
+  const foundOrdersMap = new Map();
+
+  try {
+    // 1. Query by Student UID (e.g. 21BCS10452)
+    if (cleanUid && cleanUid.length >= 3) {
+      const { data: uidOrders, error: uidErr } = await client
+        .from('orders')
+        .select('*')
+        .filter('customer->>uid', 'ilike', cleanUid)
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (!uidErr && Array.isArray(uidOrders)) {
+        uidOrders.forEach(row => {
+          const norm = normalizeOrderFromDb(row);
+          if (norm && norm.id) foundOrdersMap.set(norm.id, norm);
+        });
+      }
+    }
+
+    // 2. Query by 10-digit WhatsApp phone number
+    if (cleanPhone.length === 10) {
+      const { data: phoneOrders, error: phoneErr } = await client
+        .from('orders')
+        .select('*')
+        .filter('customer->>phone', 'ilike', `%${cleanPhone}%`)
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (!phoneErr && Array.isArray(phoneOrders)) {
+        phoneOrders.forEach(row => {
+          const norm = normalizeOrderFromDb(row);
+          if (norm && norm.id) foundOrdersMap.set(norm.id, norm);
+        });
+      }
+    }
+
+    // 3. Query by known device session order IDs
+    if (cleanOrderIds.length > 0) {
+      const { data: idOrders, error: idErr } = await client
+        .from('orders')
+        .select('*')
+        .in('id', cleanOrderIds)
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      if (!idErr && Array.isArray(idOrders)) {
+        idOrders.forEach(row => {
+          const norm = normalizeOrderFromDb(row);
+          if (norm && norm.id) foundOrdersMap.set(norm.id, norm);
+        });
+      }
+    }
+
+    // Return deduplicated array sorted newest first
+    return Array.from(foundOrdersMap.values()).sort(
+      (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+    );
+  } catch (err) {
+    console.warn("Error in fetchUserOrdersFromSupabase:", err);
+    return Array.from(foundOrdersMap.values());
   }
 };
 

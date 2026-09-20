@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
+import { useProducts } from '../../context/ProductContext';
 import { maskPhone } from '../../utils/security';
 import PageNavButtons from '../../components/common/PageNavButtons';
 
@@ -28,6 +29,7 @@ export default function Orders() {
     deliveryInfo
   } = useCart();
   const { currentUser } = useAuth();
+  const { products = [] } = useProducts();
   const [searchParams] = useSearchParams();
   const successOrderId = searchParams.get('success');
 
@@ -48,19 +50,32 @@ export default function Orders() {
     setTimeout(() => setNotification(null), 3000);
   };
 
-  const handleReorder = (orderId) => {
-    reorder(orderId);
-    showToast(`Items from Order #${orderId} added to your cart!`);
+  const handleReorder = async (orderId) => {
+    const result = await reorder(orderId);
+    if (result) {
+      if (result.addedCount > 0 && result.unavailableCount === 0) {
+        const priceMsg = result.priceChanges?.length > 0
+          ? ` (${result.priceChanges.length} item(s) updated to current price)`
+          : '';
+        showToast(`${result.addedCount} product(s) added to cart at current prices${priceMsg}!`);
+      } else if (result.addedCount > 0 && result.unavailableCount > 0) {
+        showToast(`Added ${result.addedCount} available item(s) to cart. (${result.unavailableCount} item(s) out of stock/unavailable)`);
+      } else if (result.unavailableCount > 0) {
+        showToast(`Products from this order are currently out of stock or no longer available.`);
+      } else {
+        showToast(`Order #${orderId} processed.`);
+      }
+    }
   };
 
-  const handleTrackSubmit = (e) => {
+  const handleTrackSubmit = async (e) => {
     e.preventDefault();
     if (!trackInput.trim()) return;
     const cleanInput = trackInput.trim();
     const cleanId = cleanInput.toUpperCase();
     const cleanDigits = cleanInput.replace(/\D/g, '').slice(-10);
 
-    // 1. Match by Order ID
+    // 1. Try in-memory match
     const foundById = orders.filter(o => (o.id || '').toUpperCase() === cleanId);
     if (foundById.length > 0) {
       foundById.forEach(o => registerMyOrderId && registerMyOrderId(o.id));
@@ -70,17 +85,12 @@ export default function Orders() {
       return;
     }
 
-    // 2. Match by 10-digit mobile number
-    if (cleanDigits.length === 10) {
-      const foundByPhone = orders.filter(o => {
-        const oPhone = (o.customer?.phone || '').replace(/\D/g, '').slice(-10);
-        return oPhone === cleanDigits;
-      });
-      if (foundByPhone.length > 0) {
-        foundByPhone.forEach(o => registerMyOrderId && registerMyOrderId(o.id));
-        if (trackOrder) trackOrder(cleanDigits);
-        showToast(`Found ${foundByPhone.length} order(s) for ${cleanDigits}!`);
-        setTrackMessage({ type: 'success', text: `Found ${foundByPhone.length} previous order(s) linked to mobile ${cleanDigits}.` });
+    // 2. Query database for order history
+    if (trackOrder) {
+      const success = await trackOrder(cleanInput);
+      if (success) {
+        showToast(`Order history linked to your account!`);
+        setTrackMessage({ type: 'success', text: `Previous orders found and retrieved from database.` });
         setTrackInput('');
         return;
       }
@@ -503,27 +513,45 @@ export default function Orders() {
                       Items Ordered ({order.items.length})
                     </h4>
                     <div className="space-y-2">
-                      {order.items.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-xs">
-                          <div className="flex items-center gap-3">
-                            {/* Product thumbnail */}
-                            <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 border border-slate-800 shrink-0 flex items-center justify-center">
-                              {item.image ? (
-                                <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
-                              ) : (
-                                <Package className="w-4 h-4 text-slate-500" />
-                              )}
+                      {order.items.map((item, idx) => {
+                        const currentProduct = products.find(p => p.id === item.id);
+                        const isOutOfStock = currentProduct && currentProduct.stock <= 0;
+                        const isDiscontinued = !currentProduct && products.length > 0;
+
+                        return (
+                          <div key={idx} className="flex items-center justify-between p-3 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-xs">
+                            <div className="flex items-center gap-3">
+                              {/* Product thumbnail */}
+                              <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 border border-slate-800 shrink-0 flex items-center justify-center">
+                                {item.image ? (
+                                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                                ) : (
+                                  <Package className="w-4 h-4 text-slate-500" />
+                                )}
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <p className="font-bold text-white">{item.name}</p>
+                                  {isOutOfStock && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                      Out of Stock
+                                    </span>
+                                  )}
+                                  {isDiscontinued && (
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                                      Unavailable
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-slate-500 text-[11px]">
+                                  Qty: {item.quantity} • ₹{item.price} each
+                                </p>
+                              </div>
                             </div>
-                            <div>
-                              <p className="font-bold text-white">{item.name}</p>
-                              <p className="text-slate-500 text-[11px]">
-                                Qty: {item.quantity} • ₹{item.price} each
-                              </p>
-                            </div>
+                            <span className="font-black text-white text-xs">₹{item.price * item.quantity}</span>
                           </div>
-                          <span className="font-black text-white text-xs">₹{item.price * item.quantity}</span>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -539,7 +567,7 @@ export default function Orders() {
                         title="Add these items to cart again"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Reorder</span>
+                        <span>Buy Again / Reorder</span>
                       </button>
 
                     </div>

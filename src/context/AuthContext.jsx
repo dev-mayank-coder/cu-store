@@ -72,6 +72,9 @@ export function AuthProvider({ children }) {
     } else {
       localStorage.removeItem('cu_auth_user');
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cu-auth-user-changed', { detail: { user: currentUser } }));
+    }
   }, [currentUser]);
 
   // Unified cryptographic login verification using server-side HMAC tokens & SHA-256 hashes
@@ -162,9 +165,18 @@ export function AuthProvider({ children }) {
 
     // Student Login for any student UID / username
     if (cleanUser) {
-      loginAsStudent({ uid: username.trim().toUpperCase(), name: username.trim() });
+      const isPhone = cleanUser.replace(/\D/g, '').length === 10;
+      const studentPhone = isPhone ? cleanUser.replace(/\D/g, '').slice(-10) : '';
+      const studentUid = isPhone ? '' : cleanUser.toUpperCase();
+
+      loginAsStudent({
+        id: `usr_${cleanUser.replace(/[^a-zA-Z0-9]/g, '')}`,
+        uid: studentUid || cleanUser.toUpperCase(),
+        name: username.trim(),
+        phone: studentPhone
+      });
       setAuthError(null);
-      return { success: true, role: 'student', redirect: '/' };
+      return { success: true, role: 'student', redirect: '/orders' };
     }
 
     const err = "Please enter user name and password.";

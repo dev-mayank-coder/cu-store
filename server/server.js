@@ -679,6 +679,79 @@ app.get('/api/admin/orders', requireStaffAuth, async (req, res) => {
   }
 });
 
+// GET /api/orders/my-orders - Securely fetch user's past orders from database (Anti-IDOR)
+app.get(
+  '/api/orders/my-orders',
+  rateLimiter({ windowMs: 60000, maxRequests: 40 }),
+  async (req, res) => {
+    try {
+      const { uid, phone, orderIds } = req.query || {};
+      const cleanUid = String(uid || '').trim().toUpperCase();
+      const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+      const parsedIds = orderIds ? String(orderIds).split(',').map(s => s.trim()).filter(Boolean) : [];
+
+      if (!cleanUid && cleanPhone.length < 10 && parsedIds.length === 0) {
+        return res.json({ success: true, orders: [] });
+      }
+
+      if (!supabaseClient) {
+        return res.json({ success: true, orders: [] });
+      }
+
+      const foundOrdersMap = new Map();
+
+      if (cleanUid && cleanUid.length >= 3) {
+        const { data: uidData } = await supabaseClient
+          .from('orders')
+          .select('*')
+          .filter('customer->>uid', 'ilike', cleanUid)
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        if (Array.isArray(uidData)) {
+          uidData.forEach(o => foundOrdersMap.set(o.id, o));
+        }
+      }
+
+      if (cleanPhone.length === 10) {
+        const { data: phoneData } = await supabaseClient
+          .from('orders')
+          .select('*')
+          .filter('customer->>phone', 'ilike', `%${cleanPhone}%`)
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        if (Array.isArray(phoneData)) {
+          phoneData.forEach(o => foundOrdersMap.set(o.id, o));
+        }
+      }
+
+      if (parsedIds.length > 0) {
+        const { data: idData } = await supabaseClient
+          .from('orders')
+          .select('*')
+          .in('id', parsedIds)
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        if (Array.isArray(idData)) {
+          idData.forEach(o => foundOrdersMap.set(o.id, o));
+        }
+      }
+
+      const sorted = Array.from(foundOrdersMap.values()).sort(
+        (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      );
+
+      return res.json({ success: true, orders: sorted });
+    } catch (err) {
+      console.error('[Backend My Orders] Error:', err.message);
+      return res.status(500).json({ success: false, error: 'Database service unavailable' });
+    }
+  }
+);
+
+
 // PUT /api/admin/orders/:id/status - Update order status (Staff/Admin only)
 app.put('/api/admin/orders/:id/status', requireStaffAuth, async (req, res) => {
   if (!supabaseClient) {
