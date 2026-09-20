@@ -31,16 +31,16 @@ const CREDENTIALS = {
   }
 };
 
-const DEFAULT_STUDENT = {
-  id: "usr_student_01",
-  name: "Mayank Sharma",
-  uid: "21BCS10452",
-  email: "mayank.21bcs@cumail.in",
+const GUEST_STUDENT = {
+  id: null,
+  name: "",
+  uid: "",
+  email: "",
   role: "student",
-  phone: "9876543210",
-  hostel: "Zakir B",
-  room: "312",
-  department: "Computer Science & IT (CSE/AIT)"
+  phone: "",
+  hostel: "",
+  room: "",
+  department: ""
 };
 
 export function AuthProvider({ children }) {
@@ -48,18 +48,30 @@ export function AuthProvider({ children }) {
     const saved = localStorage.getItem('cu_auth_user');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          // If legacy dummy student data was saved, reset to guest
+          if (parsed.uid === '21BCS10452' && parsed.role === 'student') {
+            localStorage.removeItem('cu_auth_user');
+            return GUEST_STUDENT;
+          }
+          return parsed;
+        }
       } catch {
         /* ignore */
       }
     }
-    return DEFAULT_STUDENT;
+    return GUEST_STUDENT;
   });
 
   const [authError, setAuthError] = useState(null);
 
   useEffect(() => {
-    localStorage.setItem('cu_auth_user', JSON.stringify(currentUser));
+    if (currentUser && currentUser.id) {
+      localStorage.setItem('cu_auth_user', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('cu_auth_user');
+    }
   }, [currentUser]);
 
   // Unified cryptographic login verification using SHA-256 hashes
@@ -154,12 +166,13 @@ export function AuthProvider({ children }) {
 
   // Switch to student view or logout privileged sessions
   const logout = () => {
-    setCurrentUser(DEFAULT_STUDENT);
+    setCurrentUser(GUEST_STUDENT);
+    localStorage.removeItem('cu_auth_user');
     setAuthError(null);
   };
 
   const loginAsStudent = (customData = {}) => {
-    setCurrentUser({ ...DEFAULT_STUDENT, ...customData });
+    setCurrentUser({ ...GUEST_STUDENT, ...customData, role: 'student' });
     setAuthError(null);
   };
 

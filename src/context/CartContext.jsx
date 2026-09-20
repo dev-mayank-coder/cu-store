@@ -152,16 +152,38 @@ export function CartProvider({ children }) {
 
   const [isCartOpen, setIsCartOpen] = useState(false);
 
-  // Delivery preferences
-  const [deliveryInfo, setDeliveryInfo] = useState({
-    hostel: "NC 3",
-    roomNumber: "404",
-    whatsapp: "9123456789",
-    studentName: "Mayank Sharma",
-    uid: "21BCS10452",
-    deliverySlot: "Regular Delivery",
-    deliveryNotes: "Call on arrival"
+  // Delivery preferences - isolated per device/session
+  const [deliveryInfo, setDeliveryInfo] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cu_delivery_info');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          // If old dummy test data was saved, reset to clean state
+          if (parsed.uid === '21BCS10452' && parsed.studentName === 'Mayank Sharma') {
+            localStorage.removeItem('cu_delivery_info');
+          } else {
+            return parsed;
+          }
+        }
+      }
+    } catch { /* ignore */ }
+    return {
+      hostel: "",
+      roomNumber: "",
+      whatsapp: "",
+      studentName: "",
+      uid: "",
+      deliverySlot: "Regular Delivery",
+      deliveryNotes: ""
+    };
   });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('cu_delivery_info', JSON.stringify(deliveryInfo));
+    } catch { /* ignore */ }
+  }, [deliveryInfo]);
 
   useEffect(() => {
     localStorage.setItem('cu_cart', JSON.stringify(cart));
@@ -413,12 +435,12 @@ export function CartProvider({ children }) {
       date: `Today, ${timeString}`,
       createdAt: now.toISOString(),
       customer: {
-        name: deliveryInfo.studentName || "Mayank Sharma",
-        uid: deliveryInfo.uid || "21BCS10452",
-        phone: deliveryInfo.whatsapp || "+91 91234 56789",
+        name: (deliveryInfo.studentName || '').trim() || "CU Student",
+        uid: (deliveryInfo.uid || '').trim(),
+        phone: (deliveryInfo.whatsapp || '').trim(),
         hostel: hostelName,
-        room: deliveryInfo.roomNumber || "404",
-        notes: deliveryInfo.deliveryNotes || ""
+        room: (deliveryInfo.roomNumber || '').trim(),
+        notes: (deliveryInfo.deliveryNotes || '').trim()
       },
       items: orderItems,
       subtotal: sub,
