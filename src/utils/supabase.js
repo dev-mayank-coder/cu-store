@@ -416,3 +416,119 @@ export const syncLocalOrdersToSupabase = async (ordersList = []) => {
     return { success: false, error: err.message };
   }
 };
+
+/**
+ * Product-to-inventory ID mapping for database persistence
+ */
+export const PRODUCT_INVENTORY_MAP = {
+  'cu-file-hardbound-gold': 101,
+  'cu-paper-10': 102,
+  'cu-paper-50': 103,
+  'cu-paper-100': 104,
+  'cu-paper-250': 105,
+  'cu-paper-500': 106
+};
+
+/**
+ * Fetch product overrides (price and stock) from Supabase
+ */
+export const fetchProductsFromSupabase = async () => {
+  const client = getSupabase();
+  if (!client) return null;
+
+  try {
+    // 1. Try public.products table first
+    const { data: prodData, error: prodErr } = await client.from('products').select('*');
+    if (!prodErr && Array.isArray(prodData) && prodData.length > 0) {
+      const overrides = {};
+      prodData.forEach(p => {
+        overrides[p.id] = {
+          price: Number(p.price),
+          originalPrice: p.original_price != null ? Number(p.original_price) : undefined,
+          stock: Number(p.stock)
+        };
+      });
+      return overrides;
+    }
+
+    // 2. Query shared inventory table records (IDs between 101 and 106)
+    const validIds = Object.values(PRODUCT_INVENTORY_MAP);
+    const { data: invData, error: invErr } = await client.from('inventory').select('*').in('id', validIds);
+    if (!invErr && Array.isArray(invData) && invData.length > 0) {
+      const overrides = {};
+      invData.forEach(row => {
+        let parsed = {};
+        try {
+          parsed = JSON.parse(row.status);
+        } catch {
+          parsed = {};
+        }
+        overrides[row.name] = {
+          price: parsed.price !== undefined ? Number(parsed.price) : Number(row.min_threshold),
+          originalPrice: parsed.originalPrice !== undefined ? Number(parsed.originalPrice) : undefined,
+          stock: row.current !== undefined ? Number(row.current) : (parsed.stock !== undefined ? Number(parsed.stock) : undefined)
+        };
+      });
+      return overrides;
+    }
+
+    return null;
+  } catch (err) {
+    console.warn("Error fetching products from Supabase:", err);
+    return null;
+  }
+};
+
+/**
+ * Update product price and stock in shared Supabase database
+ */
+export const updateProductInSupabase = async (productId, { price, originalPrice, stock }) => {
+  const client = getSupabase();
+  if (!client) return { success: false, error: 'Database not connected' };
+
+  try {
+    const numPrice = Number(price);
+    const numStock = stock !== null && stock !== undefined && stock !== '' ? Number(stock) : null;
+    const numOrig = originalPrice !== null && originalPrice !== undefined && originalPrice !== '' ? Number(originalPrice) : null;
+
+    // 1. Try public.products table
+    const { error: prodErr } = await client.from('products').update({
+      price: numPrice,
+      ...(numOrig != null ? { original_price: numOrig } : {}),
+      ...(numStock != null ? { stock: numStock } : {}),
+      updated_at: new Date().toISOString()
+    }).eq('id', productId);
+
+    if (!prodErr) {
+      return { success: true };
+    }
+
+    // 2. Update shared inventory table
+    const invId = PRODUCT_INVENTORY_MAP[productId] || 100;
+    const statusPayload = JSON.stringify({
+      price: numPrice,
+      originalPrice: numOrig != null ? numOrig : undefined,
+      stock: numStock != null ? numStock : undefined,
+      updatedAt: new Date().toISOString()
+    });
+
+    const { error: invErr } = await client.from('inventory').upsert({
+      id: invId,
+      name: productId,
+      current: numStock != null ? numStock : 0,
+      min_threshold: numPrice,
+      status: statusPayload,
+      updated_at: new Date().toISOString()
+    });
+
+    if (invErr) {
+      console.error("Failed to update product in Supabase:", invErr);
+      return { success: false, error: invErr.message };
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error("Error updating product in Supabase:", err);
+    return { success: false, error: err.message };
+  }
+};

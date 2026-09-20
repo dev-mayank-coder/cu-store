@@ -45,9 +45,35 @@ on conflict (id) do update set
   name = excluded.name,
   min_threshold = excluded.min_threshold;
 
+-- 3. Products Catalog Table (Shared database single source of truth for Price & Stock)
+create table if not exists public.products (
+  id text primary key,
+  name text not null,
+  price numeric not null,
+  original_price numeric,
+  stock integer not null default 50,
+  category text,
+  department text,
+  image text,
+  description text,
+  updated_at timestamp with time zone default timezone('utc'::text, now())
+);
+
+-- Seed Default Product Prices and Stock
+insert into public.products (id, name, price, original_price, stock, category, department)
+values
+  ('cu-file-hardbound-gold', 'Practical File', 149, 199, 85, 'practical-files', 'All Departments'),
+  ('cu-paper-10', 'Blank A4 Sheets (12 Sheets)', 12, 20, 350, 'a4-paper', 'All Departments'),
+  ('cu-paper-50', 'Blank A4 Sheets (50 Sheets)', 45, 60, 220, 'a4-paper', 'All Departments'),
+  ('cu-paper-100', 'Blank A4 Sheets (100 Sheets)', 80, 110, 180, 'a4-paper', 'All Departments'),
+  ('cu-paper-250', 'Blank A4 Sheets (250 Sheets - Half Ream)', 175, 220, 110, 'a4-paper', 'All Departments'),
+  ('cu-paper-500', 'Blank A4 Sheets (500 Sheets - Full Ream)', 329, 390, 95, 'a4-paper', 'All Departments')
+on conflict (id) do nothing;
+
 -- 4. Enable Row Level Security (RLS)
 alter table public.orders enable row level security;
 alter table public.inventory enable row level security;
+alter table public.products enable row level security;
 
 -- 5. Policies for Campus Storefront & Manager Console (Public Anon Key)
 drop policy if exists "Allow all read on orders" on public.orders;
@@ -59,6 +85,10 @@ drop policy if exists "Allow all read on inventory" on public.inventory;
 drop policy if exists "Allow all insert on inventory" on public.inventory;
 drop policy if exists "Allow all update on inventory" on public.inventory;
 
+drop policy if exists "Allow all read on products" on public.products;
+drop policy if exists "Allow all insert on products" on public.products;
+drop policy if exists "Allow all update on products" on public.products;
+
 create policy "Allow all read on orders" on public.orders for select using (true);
 create policy "Allow all insert on orders" on public.orders for insert with check (true);
 create policy "Allow all update on orders" on public.orders for update using (true);
@@ -67,6 +97,10 @@ create policy "Allow all delete on orders" on public.orders for delete using (tr
 create policy "Allow all read on inventory" on public.inventory for select using (true);
 create policy "Allow all insert on inventory" on public.inventory for insert with check (true);
 create policy "Allow all update on inventory" on public.inventory for update using (true);
+
+create policy "Allow all read on products" on public.products for select using (true);
+create policy "Allow all insert on products" on public.products for insert with check (true);
+create policy "Allow all update on products" on public.products for update using (true);
 
 -- 6. Enable Realtime Publications for Live Instant Sync
 do $$
@@ -78,6 +112,10 @@ begin
     end;
     begin
       alter publication supabase_realtime add table public.inventory;
+    exception when others then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.products;
     exception when others then null;
     end;
   end if;
