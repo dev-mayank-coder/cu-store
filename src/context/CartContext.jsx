@@ -202,27 +202,47 @@ export function CartProvider({ children }) {
     return [];
   });
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('cu_my_order_ids', JSON.stringify(myOrderIds));
+    } catch { /* ignore */ }
+  }, [myOrderIds]);
+
   const registerMyOrderId = (orderId) => {
     if (!orderId) return;
     const cleanId = orderId.trim();
     setMyOrderIds(prev => {
       if (prev.includes(cleanId)) return prev;
       const updated = [cleanId, ...prev];
-      try {
-        localStorage.setItem('cu_my_order_ids', JSON.stringify(updated));
-      } catch { /* ignore */ }
       return updated;
     });
   };
 
-  const trackOrder = (orderId) => {
-    if (!orderId) return false;
-    const clean = orderId.trim().toUpperCase();
-    const found = orders.find(o => (o.id || '').toUpperCase() === clean);
-    if (found) {
-      registerMyOrderId(found.id);
+  const trackOrder = (identifier) => {
+    if (!identifier) return false;
+    const clean = identifier.trim().toUpperCase();
+    const cleanDigits = identifier.replace(/\D/g, '').slice(-10);
+
+    // 1. By Order ID
+    const foundById = orders.filter(o => (o.id || '').toUpperCase() === clean);
+    if (foundById.length > 0) {
+      foundById.forEach(o => registerMyOrderId(o.id));
       return true;
     }
+
+    // 2. By 10-digit Mobile Number
+    if (cleanDigits.length === 10) {
+      const foundByPhone = orders.filter(o => {
+        const oPhone = (o.customer?.phone || '').replace(/\D/g, '').slice(-10);
+        return oPhone === cleanDigits;
+      });
+      if (foundByPhone.length > 0) {
+        foundByPhone.forEach(o => registerMyOrderId(o.id));
+        setDeliveryInfo(prev => ({ ...prev, whatsapp: cleanDigits }));
+        return true;
+      }
+    }
+
     return false;
   };
 
@@ -241,7 +261,11 @@ export function CartProvider({ children }) {
       const remote = await fetchOrdersFromSupabase();
       if (remote && Array.isArray(remote)) {
         setIsSupabaseConnected(true);
-        setOrders(remote);
+        setOrders(prev => {
+          const remoteIds = new Set(remote.map(r => r.id));
+          const inFlight = prev.filter(p => !remoteIds.has(p.id));
+          return [...inFlight, ...remote];
+        });
       } else {
         setIsSupabaseConnected(false);
       }

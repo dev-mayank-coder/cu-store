@@ -56,16 +56,37 @@ export default function Orders() {
   const handleTrackSubmit = (e) => {
     e.preventDefault();
     if (!trackInput.trim()) return;
-    const cleanId = trackInput.trim().toUpperCase();
-    const found = orders.find(o => (o.id || '').toUpperCase() === cleanId);
-    if (found) {
-      if (trackOrder) trackOrder(found.id);
-      showToast(`Order #${found.id} linked to your view!`);
-      setTrackMessage({ type: 'success', text: `Order #${found.id} found and added to your orders.` });
+    const cleanInput = trackInput.trim();
+    const cleanId = cleanInput.toUpperCase();
+    const cleanDigits = cleanInput.replace(/\D/g, '').slice(-10);
+
+    // 1. Match by Order ID
+    const foundById = orders.filter(o => (o.id || '').toUpperCase() === cleanId);
+    if (foundById.length > 0) {
+      foundById.forEach(o => registerMyOrderId && registerMyOrderId(o.id));
+      showToast(`Order #${cleanId} linked to your history!`);
+      setTrackMessage({ type: 'success', text: `Order #${cleanId} verified and added to your private history.` });
       setTrackInput('');
-    } else {
-      setTrackMessage({ type: 'error', text: `Order #${cleanId} not found. Please check your order ID receipt.` });
+      return;
     }
+
+    // 2. Match by 10-digit mobile number
+    if (cleanDigits.length === 10) {
+      const foundByPhone = orders.filter(o => {
+        const oPhone = (o.customer?.phone || '').replace(/\D/g, '').slice(-10);
+        return oPhone === cleanDigits;
+      });
+      if (foundByPhone.length > 0) {
+        foundByPhone.forEach(o => registerMyOrderId && registerMyOrderId(o.id));
+        if (trackOrder) trackOrder(cleanDigits);
+        showToast(`Found ${foundByPhone.length} order(s) for ${cleanDigits}!`);
+        setTrackMessage({ type: 'success', text: `Found ${foundByPhone.length} previous order(s) linked to mobile ${cleanDigits}.` });
+        setTrackInput('');
+        return;
+      }
+    }
+
+    setTrackMessage({ type: 'error', text: `No orders found for "${cleanInput}". Please check your Order ID (e.g. CU-NC-00001) or 10-digit WhatsApp number.` });
   };
 
   const isStaff = currentUser?.role === 'manager' || currentUser?.role === 'admin';
@@ -87,9 +108,9 @@ export default function Orders() {
     const orderUid = (order.customer?.uid || '').trim().toLowerCase();
     if (studentUid && orderUid && studentUid.length >= 5 && studentUid === orderUid) return true;
 
-    // 4. Matched by 10-digit WhatsApp number (strictly 10 digits, never placeholder)
-    const studentPhone = (currentUser?.phone || deliveryInfo?.whatsapp || '').replace(/\D/g, '');
-    const orderPhone = (order.customer?.phone || '').replace(/\D/g, '');
+    // 4. Matched by 10-digit WhatsApp number (strictly last 10 digits, never placeholder)
+    const studentPhone = (currentUser?.phone || deliveryInfo?.whatsapp || '').replace(/\D/g, '').slice(-10);
+    const orderPhone = (order.customer?.phone || '').replace(/\D/g, '').slice(-10);
     if (studentPhone && orderPhone && studentPhone.length === 10 && orderPhone.length === 10 && studentPhone === orderPhone) return true;
 
     return false;
@@ -200,21 +221,21 @@ export default function Orders() {
         <form onSubmit={handleTrackSubmit} className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row gap-2.5 items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-slate-400 w-full sm:w-auto">
             <Search className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="text-[11px] font-medium text-slate-300">Ordered on another device?</span>
+            <span className="text-[11px] font-medium text-slate-300">Sync previous orders:</span>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <input
               type="text"
-              placeholder="Enter Order ID (e.g. CU-NC-00001)"
+              placeholder="Order ID (CU-NC-...) or WhatsApp Mobile No."
               value={trackInput}
               onChange={(e) => setTrackInput(e.target.value)}
-              className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 flex-1 sm:w-56"
+              className="px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 flex-1 sm:w-64"
             />
             <button
               type="submit"
               className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition-all cursor-pointer shrink-0"
             >
-              Track
+              Link Orders
             </button>
           </div>
         </form>
