@@ -51,21 +51,35 @@ export async function createCashfreeOrderApi({
   customerPhone,
   hostel,
   room,
-  uid 
+  uid,
+  gatewayConfig
 }) {
   const baseUrl = getApiBaseUrl();
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
+  };
+
+  if (gatewayConfig?.appId) {
+    headers['x-cashfree-app-id'] = gatewayConfig.appId;
+  }
+  if (gatewayConfig?.secretKey) {
+    headers['x-cashfree-secret-key'] = gatewayConfig.secretKey;
+  }
+  if (gatewayConfig?.mode) {
+    headers['x-cashfree-mode'] = gatewayConfig.mode;
+  }
+
   try {
     const res = await fetch(`${baseUrl}/api/create-cashfree-order`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
+      headers,
       body: JSON.stringify({
         amount: Number(amount),
         items,
         deliverySlot,
         orderId,
+        gatewayConfig,
         customer: {
           name: customerName,
           email: customerEmail,
@@ -75,7 +89,7 @@ export async function createCashfreeOrderApi({
           uid
         }
       }),
-      signal: AbortSignal.timeout(5000)
+      signal: AbortSignal.timeout(6000)
     });
 
     if (res.ok) {
@@ -153,4 +167,32 @@ export async function verifyCashfreePaymentApi({
 // Backwards compatibility aliases
 export const createRazorpayOrderApi = createCashfreeOrderApi;
 export const verifyRazorpayPaymentApi = verifyCashfreePaymentApi;
+
+/**
+ * Test Cashfree API credentials connection
+ */
+export async function testCashfreeConnectionApi({ appId, secretKey, mode = 'sandbox' }) {
+  const baseUrl = getApiBaseUrl();
+  try {
+    const res = await fetch(`${baseUrl}/api/test-cashfree-connection`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ appId, secretKey, mode }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      return { success: true, message: data.message || 'Connected successfully to Cashfree!' };
+    }
+    return { 
+      success: false, 
+      error: data.error || `Cashfree returned HTTP ${res.status}: Check your App ID & Secret Key.` 
+    };
+  } catch (err) {
+    return { success: false, error: `Connection failed: ${err.message}` };
+  }
+}
 

@@ -9,7 +9,16 @@ import { useProducts } from '../../context/ProductContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { CU_HOSTELS, CU_DEPARTMENTS } from '../../utils/constants';
-import { getCashfreeAppId, setCashfreeAppId, getCashfreeMode, setCashfreeMode } from '../../utils/cashfree';
+import { 
+  getCashfreeAppId, 
+  setCashfreeAppId, 
+  getCashfreeSecretKey, 
+  setCashfreeSecretKey, 
+  getCashfreeMode, 
+  setCashfreeMode, 
+  isCashfreeLiveConfigured 
+} from '../../utils/cashfree';
+import { testCashfreeConnectionApi } from '../../utils/api';
 import ProductImagePlaceholder from '../../components/cards/ProductImagePlaceholder';
 
 export default function SuperAdminDashboard() {
@@ -33,7 +42,11 @@ export default function SuperAdminDashboard() {
   
   const [activeTab, setActiveTab] = useState('orders');
   const [cashfreeAppIdInput, setCashfreeAppIdInput] = useState(() => getCashfreeAppId());
-  const [cashfreeModeInput, setCashfreeModeInput] = useState(() => getCashfreeMode()); // 'orders' | 'products' | 'hostels' | 'analytics' | 'gateway'
+  const [cashfreeSecretKeyInput, setCashfreeSecretKeyInput] = useState(() => getCashfreeSecretKey());
+  const [cashfreeModeInput, setCashfreeModeInput] = useState(() => getCashfreeMode());
+  const [showSecretKey, setShowSecretKey] = useState(false);
+  const [isTestingGateway, setIsTestingGateway] = useState(false);
+  const [gatewayTestResult, setGatewayTestResult] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderFilterStatus, setOrderFilterStatus] = useState('all'); // 'all' | 'paid' | 'delivered'
@@ -109,9 +122,27 @@ export default function SuperAdminDashboard() {
 
   const handleSaveCashfreeConfig = () => {
     setCashfreeAppId(cashfreeAppIdInput);
+    setCashfreeSecretKey(cashfreeSecretKeyInput);
     setCashfreeMode(cashfreeModeInput);
     setSaveSuccessMsg("Cashfree Gateway configuration saved successfully!");
     setTimeout(() => setSaveSuccessMsg(null), 3000);
+  };
+
+  const handleTestGateway = async () => {
+    setIsTestingGateway(true);
+    setGatewayTestResult(null);
+    try {
+      const result = await testCashfreeConnectionApi({
+        appId: cashfreeAppIdInput,
+        secretKey: cashfreeSecretKeyInput,
+        mode: cashfreeModeInput
+      });
+      setGatewayTestResult(result);
+    } catch (err) {
+      setGatewayTestResult({ success: false, error: err.message });
+    } finally {
+      setIsTestingGateway(false);
+    }
   };
 
   const handlePurgeOrders = async () => {
@@ -891,32 +922,66 @@ export default function SuperAdminDashboard() {
       {/* Tab 4: Cashfree Live Gateway Configuration */}
       {activeTab === 'gateway' && (
         <div className="bg-slate-900/90 rounded-3xl border border-slate-800 p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-4 gap-3">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
                 <span>Cashfree Payments Gateway Integration</span>
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Direct integration with Cashfree Payments SDK for Chandigarh University student hostel orders
+                Official Cashfree Payments SDK for Chandigarh University student hostel checkouts
               </p>
             </div>
-            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-              ● Cashfree Active
+            <span className={`text-xs font-semibold px-3 py-1 rounded-full border self-start sm:self-auto ${
+              cashfreeAppIdInput && cashfreeSecretKeyInput && cashfreeAppIdInput !== 'TEST1029384756'
+                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                : 'text-amber-400 bg-amber-500/10 border-amber-500/20'
+            }`}>
+              {cashfreeAppIdInput && cashfreeSecretKeyInput && cashfreeAppIdInput !== 'TEST1029384756'
+                ? '● Official Cashfree Gateway Ready'
+                : '○ Sandbox Simulator Active'}
             </span>
           </div>
+
+          {/* Mode Explanation Notice */}
+          {(!cashfreeAppIdInput || !cashfreeSecretKeyInput || cashfreeAppIdInput === 'TEST1029384756') ? (
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-1.5 leading-relaxed">
+              <div className="flex items-center gap-2 font-bold text-amber-300">
+                <Zap className="w-4 h-4" />
+                <span>Currently Running in Preview Sandbox Simulator</span>
+              </div>
+              <p>
+                Real Cashfree API keys are not yet configured. When you test checkout, the website opens the built-in 
+                <strong> Cashfree Sandbox Simulator</strong> so orders never fail.
+              </p>
+              <p className="text-[11px] text-amber-300/80">
+                To activate the <strong>official Cashfree native popup modal</strong> with live UPI, QR & Cards, paste your 
+                <strong> Cashfree App ID</strong> and <strong>Secret Key</strong> below and click <em>Save Cashfree Config</em>.
+              </p>
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-start gap-2.5">
+              <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold text-emerald-300 block">Official Cashfree Gateway Enabled</span>
+                <span className="text-[11px] text-emerald-200/90">
+                  Customer checkouts will communicate with Cashfree PG to open the official modal checkout popup.
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-4 max-w-2xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Cashfree App ID (Client ID)
+                  Cashfree App ID (Client ID) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   value={cashfreeAppIdInput}
                   onChange={(e) => setCashfreeAppIdInput(e.target.value)}
-                  placeholder="TEST... or CF..."
+                  placeholder="e.g. TEST10... or 21..."
                   className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none font-mono"
                 />
               </div>
@@ -930,23 +995,101 @@ export default function SuperAdminDashboard() {
                   onChange={(e) => setCashfreeModeInput(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none cursor-pointer font-bold"
                 >
-                  <option value="sandbox">Sandbox (Test Mode)</option>
-                  <option value="production">Production (Live Payments)</option>
+                  <option value="sandbox">Sandbox (Testing / Demo Mode)</option>
+                  <option value="production">Production (Real Live Money)</option>
                 </select>
               </div>
             </div>
 
             <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Cashfree Secret Key <span className="text-rose-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowSecretKey(!showSecretKey)}
+                  className="text-[11px] text-emerald-400 hover:text-emerald-300 cursor-pointer font-medium"
+                >
+                  {showSecretKey ? 'Hide Secret' : 'Show Secret'}
+                </button>
+              </div>
+              <input
+                type={showSecretKey ? 'text' : 'password'}
+                value={cashfreeSecretKeyInput}
+                onChange={(e) => setCashfreeSecretKeyInput(e.target.value)}
+                placeholder="cfsk_ma_... or your secret key"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none font-mono"
+              />
+              <p className="text-[10px] text-slate-500 mt-1">
+                Required by Cashfree server to create payment sessions for the official checkout popup.
+              </p>
+            </div>
+
+            {/* Test Connection Live Result Banner */}
+            {gatewayTestResult && (
+              <div className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+                gatewayTestResult.success
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              }`}>
+                {gatewayTestResult.success ? (
+                  <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <X className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                )}
+                <div className="space-y-0.5">
+                  <p className="font-bold">
+                    {gatewayTestResult.success ? 'Gateway Connection Successful!' : 'Gateway Connection Failed'}
+                  </p>
+                  <p className="text-[11px] opacity-90">
+                    {gatewayTestResult.message || gatewayTestResult.error}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
                 onClick={handleSaveCashfreeConfig}
-                className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
               >
-                Save Cashfree Config
+                <Save className="w-4 h-4" />
+                <span>Save Cashfree Config</span>
               </button>
-              <p className="text-[11px] text-slate-500 mt-1.5">
-                Saved securely and used for all student checkouts with the Cashfree Checkout SDK.
-              </p>
+
+              <button
+                type="button"
+                disabled={isTestingGateway || !cashfreeAppIdInput || !cashfreeSecretKeyInput}
+                onClick={handleTestGateway}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 active:scale-95 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+              >
+                {isTestingGateway ? (
+                  <>
+                    <RefreshCcw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                    <span>Pinging Cashfree...</span>
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Test Gateway Connection</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Step by Step Guide */}
+            <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-2.5 text-xs">
+              <span className="text-white font-bold block flex items-center gap-1.5">
+                <span>Where do I find my Cashfree API credentials?</span>
+              </span>
+              <ol className="space-y-1.5 text-slate-400 text-[11px] list-decimal list-inside leading-relaxed">
+                <li>Log in to <a href="https://merchant.cashfree.com" target="_blank" rel="noopener noreferrer" className="text-emerald-400 underline font-semibold">merchant.cashfree.com</a> (or <a href="https://sandbox.cashfree.com" target="_blank" rel="noopener noreferrer" className="text-emerald-400 underline font-semibold">sandbox.cashfree.com</a> for test keys).</li>
+                <li>Go to <strong>Payment Gateway → Developers → API Keys</strong>.</li>
+                <li>Copy your <strong>App ID</strong> and generate your <strong>Secret Key</strong>, then paste both into the fields above and click <strong>Save Cashfree Config</strong>.</li>
+              </ol>
             </div>
 
             <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">

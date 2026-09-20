@@ -56,6 +56,37 @@ export const setCashfreeMode = (mode) => {
   }
 };
 
+export const getCashfreeSecretKey = () => {
+  try {
+    const saved = localStorage.getItem("cu_cashfree_secret_key");
+    if (saved && saved.trim()) return saved.trim();
+
+    const envKey = import.meta.env?.VITE_CASHFREE_SECRET_KEY || import.meta.env?.CASHFREE_SECRET_KEY;
+    if (envKey && envKey.trim()) return envKey.trim();
+  } catch {
+    /* ignore */
+  }
+  return "";
+};
+
+export const setCashfreeSecretKey = (secretKey) => {
+  try {
+    if (secretKey && secretKey.trim()) {
+      localStorage.setItem("cu_cashfree_secret_key", secretKey.trim());
+    } else {
+      localStorage.removeItem("cu_cashfree_secret_key");
+    }
+  } catch {
+    /* ignore */
+  }
+};
+
+export const isCashfreeLiveConfigured = () => {
+  const appId = getCashfreeAppId();
+  const secretKey = getCashfreeSecretKey();
+  return Boolean(appId && secretKey && appId !== DEFAULT_CASHFREE_APP_ID);
+};
+
 /**
  * Dynamic Cashfree SDK Loader (v3)
  */
@@ -127,6 +158,16 @@ const openCashfreeSimulatorModal = ({
         </div>
 
         <!-- Order Summary Card -->
+        <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs text-amber-300">
+          <span class="text-base">⚡</span>
+          <div>
+            <p class="font-bold">Sandbox Preview Simulator</p>
+            <p class="text-[11px] text-amber-200/80 mt-0.5">
+              Live Cashfree API keys not yet configured. Enter your App ID & Secret Key in <strong>Admin Panel → Cashfree Gateway</strong> to switch to the official Cashfree popup.
+            </p>
+          </div>
+        </div>
+
         <div class="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-2">
           <div class="flex justify-between items-center text-xs text-slate-400">
             <span>Order ID</span>
@@ -271,7 +312,12 @@ export const openCashfreeCheckout = async ({
       customerPhone: cleanPhone,
       hostel,
       room,
-      uid
+      uid,
+      gatewayConfig: {
+        appId: getCashfreeAppId(),
+        secretKey: getCashfreeSecretKey(),
+        mode: getCashfreeMode()
+      }
     });
 
     if (res?.success && res.paymentSessionId) {
