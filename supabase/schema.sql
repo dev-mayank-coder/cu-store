@@ -1,0 +1,84 @@
+-- ==============================================================================
+-- CHANDIGARH UNIVERSITY HOSTEL STORE - SUPABASE DATABASE INITIALIZATION SCHEMA
+-- ==============================================================================
+-- Copy this entire SQL script and paste it into:
+-- Supabase Dashboard -> Your Project -> SQL Editor -> New Query -> Run
+-- ==============================================================================
+
+-- 1. Orders Table
+create table if not exists public.orders (
+  id text primary key,
+  date text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  delivered_at timestamp with time zone,
+  customer jsonb not null default '{}'::jsonb,
+  items jsonb not null default '[]'::jsonb,
+  subtotal numeric not null default 0,
+  delivery_fee numeric not null default 0,
+  total_amount numeric not null default 0,
+  delivery_slot text default 'Regular Delivery',
+  is_super_express boolean default false,
+  status text not null default 'paid',
+  payment_method text default 'UPI',
+  payment_status text default 'Paid',
+  payment_id text,
+  assigned_runner text
+);
+
+-- 2. Material & Print Hub Inventory Table
+create table if not exists public.inventory (
+  id integer primary key,
+  name text not null,
+  current integer not null default 0,
+  min_threshold integer not null default 30,
+  status text not null default 'Good',
+  updated_at timestamp with time zone default timezone('utc'::text, now())
+);
+
+-- 3. Seed Default Inventory Values
+insert into public.inventory (id, name, current, min_threshold, status)
+values 
+  (1, 'CU Official Practical Files', 85, 30, 'Good'),
+  (2, 'Blank A4 Sheets (500s Full Ream)', 142, 30, 'Good'),
+  (3, 'Blank A4 Sheets (12s, 50s, 100s, 250s Pre-Packs)', 120, 25, 'Good')
+on conflict (id) do update set
+  name = excluded.name,
+  min_threshold = excluded.min_threshold;
+
+-- 4. Enable Row Level Security (RLS)
+alter table public.orders enable row level security;
+alter table public.inventory enable row level security;
+
+-- 5. Policies for Campus Storefront & Manager Console (Public Anon Key)
+drop policy if exists "Allow all read on orders" on public.orders;
+drop policy if exists "Allow all insert on orders" on public.orders;
+drop policy if exists "Allow all update on orders" on public.orders;
+drop policy if exists "Allow all delete on orders" on public.orders;
+
+drop policy if exists "Allow all read on inventory" on public.inventory;
+drop policy if exists "Allow all insert on inventory" on public.inventory;
+drop policy if exists "Allow all update on inventory" on public.inventory;
+
+create policy "Allow all read on orders" on public.orders for select using (true);
+create policy "Allow all insert on orders" on public.orders for insert with check (true);
+create policy "Allow all update on orders" on public.orders for update using (true);
+create policy "Allow all delete on orders" on public.orders for delete using (true);
+
+create policy "Allow all read on inventory" on public.inventory for select using (true);
+create policy "Allow all insert on inventory" on public.inventory for insert with check (true);
+create policy "Allow all update on inventory" on public.inventory for update using (true);
+
+-- 6. Enable Realtime Publications for Live Instant Sync
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.orders;
+    exception when others then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.inventory;
+    exception when others then null;
+    end;
+  end if;
+end $$;

@@ -1,0 +1,401 @@
+import React, { useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { 
+  ShieldCheck, Truck, ArrowLeft, Loader2, CreditCard, QrCode, Smartphone 
+} from 'lucide-react';
+import { useCart } from '../../context/CartContext';
+import { CU_HOSTELS } from '../../utils/constants';
+import { openRazorpayCheckout } from '../../utils/razorpay';
+import confetti from 'canvas-confetti';
+
+const DELIVERY_SLOTS = [
+  { 
+    id: 'regular', 
+    label: 'Regular Delivery', 
+    badge: 'Free (₹0)', 
+    fee: 0, 
+    time: '35-45 mins',
+    deliveryText: 'Standard routine hostel distribution (35-45 mins)',
+    description: 'Delivered during scheduled hostel rounds. Zero extra delivery charge.' 
+  },
+  { 
+    id: 'super-express', 
+    label: '⚡ Super Express Delivery', 
+    badge: '+₹10 Priority', 
+    fee: 10, 
+    time: '30-40 mins',
+    deliveryText: '⚡ Dedicated priority runner dispatch (30-40 mins)',
+    description: 'Instant priority assignment to hostel runner. Direct delivery to your room door (+₹10 added to total).' 
+  }
+];
+
+export default function Checkout() {
+  const { 
+    cart, 
+    deliveryInfo, 
+    setDeliveryInfo, 
+    getSubtotal, 
+    placeOrder
+  } = useCart();
+  const navigate = useNavigate();
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Ensure default slot is regular delivery if not selected or legacy slot
+  const currentSlotId = (deliveryInfo.deliverySlot || '').toLowerCase().includes('super') || (deliveryInfo.deliverySlot || '').toLowerCase().includes('express') 
+    ? 'super-express' 
+    : 'regular';
+  const deliveryFee = currentSlotId === 'super-express' ? 10 : 0;
+  const subtotal = getSubtotal();
+  const total = subtotal + deliveryFee;
+
+  if (cart.length === 0) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+          <Truck className="w-8 h-8" />
+        </div>
+        <h2 className="text-2xl font-bold text-white">Your cart is currently empty</h2>
+        <p className="text-slate-400 text-xs sm:text-sm">
+          Select practical files or blank A4 papers from the store before checkout.
+        </p>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Return to Store</span>
+        </Link>
+      </div>
+    );
+  }
+
+  const handleFormSubmit = async (e) => {
+    e.preventDefault();
+    if (!deliveryInfo.hostel || !deliveryInfo.roomNumber || !deliveryInfo.whatsapp) {
+      alert("Please complete all hostel delivery fields (Hostel, Room, and WhatsApp number).");
+      return;
+    }
+
+    setIsSubmitting(true);
+    await openRazorpayCheckout({
+      amount: total,
+      customerName: deliveryInfo.studentName,
+      customerPhone: deliveryInfo.whatsapp,
+      hostel: deliveryInfo.hostel,
+      room: deliveryInfo.roomNumber,
+      uid: deliveryInfo.uid,
+      onSuccess: (paymentDetails) => {
+        setIsSubmitting(false);
+        try {
+          confetti({
+            particleCount: 80,
+            spread: 70,
+            origin: { y: 0.6 }
+          });
+        } catch { /* ignore */ }
+
+        const newOrder = placeOrder(paymentDetails);
+        navigate(`/orders?success=${newOrder.id}`);
+      },
+      onFailure: (error) => {
+        setIsSubmitting(false);
+        console.error("Razorpay Payment Error:", error);
+      },
+      onDismiss: () => {
+        setIsSubmitting(false);
+      }
+    });
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Top back navigation */}
+      <div className="mb-6">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-emerald-400 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Store</span>
+        </Link>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-2">
+          Hostel Checkout & Delivery
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-400">
+          Fast campus delivery straight to your hostel floor at Chandigarh University
+        </p>
+      </div>
+
+      <form onSubmit={handleFormSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        {/* Left 7 Columns: Form Fields */}
+        <div className="lg:col-span-7 space-y-6">
+          
+          {/* 1. Student & Contact Info (UID removed as requested) */}
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                1
+              </span>
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                Student & Contact Details
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-400 font-medium mb-1.5">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={deliveryInfo.studentName}
+                  onChange={(e) => setDeliveryInfo(p => ({ ...p, studentName: e.target.value }))}
+                  placeholder="e.g. Mayank Sharma"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-medium mb-1.5">WhatsApp Mobile Number</label>
+                <input
+                  type="tel"
+                  required
+                  value={deliveryInfo.whatsapp}
+                  onChange={(e) => setDeliveryInfo(p => ({ ...p, whatsapp: e.target.value }))}
+                  placeholder="10-digit mobile number"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <p className="text-[11px] text-slate-500">Our hostel runner will message you when stepping into your block.</p>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Hostel & Room Location */}
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                2
+              </span>
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                Hostel Drop Location
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-300 font-bold mb-1.5">
+                  Hostel Block <span className="text-rose-500 font-black">*</span>
+                </label>
+                <select
+                  required
+                  value={deliveryInfo.hostel}
+                  onChange={(e) => setDeliveryInfo(p => ({ ...p, hostel: e.target.value }))}
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none cursor-pointer"
+                >
+                  <option value="">-- Choose Hostel * --</option>
+                  {CU_HOSTELS.map((group) => {
+                    const filteredItems = group.items.filter(
+                      hostel => !['NC 7', 'NC 8', 'NC 9', 'NC 10'].includes(hostel)
+                    );
+                    return (
+                      <optgroup key={group.category} label={group.category} className="bg-slate-900 text-slate-300 font-bold">
+                        {filteredItems.map(hostel => (
+                          <option key={hostel} value={hostel}>{hostel}</option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-bold mb-1.5">
+                  Room Number / Gate <span className="text-rose-500 font-black">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={deliveryInfo.roomNumber}
+                  onChange={(e) => setDeliveryInfo(p => ({ ...p, roomNumber: e.target.value }))}
+                  placeholder="Ex: 312 or Gate 1 Desk"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-slate-400 font-medium mb-1.5">Delivery Instructions (Optional)</label>
+                <input
+                  type="text"
+                  value={deliveryInfo.deliveryNotes}
+                  onChange={(e) => setDeliveryInfo(p => ({ ...p, deliveryNotes: e.target.value }))}
+                  placeholder="e.g. Leave with guard if late / Call upon arrival"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Delivery Time Slot (Only 2 options: Regular Delivery [Default] & Super Express Delivery) */}
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                3
+              </span>
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                Select Delivery Slot
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {DELIVERY_SLOTS.map(slot => {
+                const isSelected = currentSlotId === slot.id;
+                return (
+                  <div
+                    key={slot.id}
+                    onClick={() => setDeliveryInfo(p => ({ ...p, deliverySlot: slot.id }))}
+                    className={`p-4 rounded-2xl border cursor-pointer transition-all ${
+                      isSelected
+                        ? 'bg-emerald-500/15 border-emerald-500/60 shadow-lg shadow-emerald-500/10 ring-1 ring-emerald-500/30'
+                        : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                          isSelected ? 'border-emerald-400 bg-emerald-400' : 'border-slate-600'
+                        }`}>
+                          {isSelected && <div className="w-1.5 h-1.5 bg-slate-950 rounded-full" />}
+                        </div>
+                        <span className="font-bold text-white text-xs">{slot.label}</span>
+                      </div>
+                      <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold ${
+                        slot.fee > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                      }`}>
+                        {slot.badge}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-emerald-400 font-semibold pl-6.5 mb-1">
+                      {slot.deliveryText}
+                    </p>
+                    <p className="text-[11px] text-slate-400 pl-6.5">
+                      {slot.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 4. Payment Method (Credit Card removed) */}
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                4
+              </span>
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                Payment Option
+              </h2>
+            </div>
+
+            <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 shadow-lg shadow-emerald-500/5 ring-1 ring-emerald-500/20 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs sm:text-sm font-black text-white">Instant Online Payment (Razorpay)</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Official Gateway</span>
+                </div>
+                <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+              </div>
+
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Pay securely using any UPI app (Google Pay, PhonePe, Paytm), dynamic QR Code, Debit/Credit Card, or Net Banking.
+              </p>
+
+              <div className="pt-2 border-t border-emerald-500/20 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium">
+                  <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>UPI / GPay / PhonePe</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium">
+                  <QrCode className="w-3.5 h-3.5 text-teal-400" />
+                  <span>Scan & Pay QR</span>
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-medium">
+                  <CreditCard className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Cards & NetBanking</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 5 Columns: Sticky Order Review */}
+        <div className="lg:col-span-5 space-y-6">
+          <div className="sticky top-24 p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-5">
+            <h3 className="text-sm font-bold text-white uppercase tracking-wider border-b border-slate-800 pb-3">
+              Order Summary ({cart.length} item{cart.length > 1 ? 's' : ''})
+            </h3>
+
+            {/* Compact Cart Items List */}
+            <div className="max-h-60 overflow-y-auto space-y-3 pr-1 text-xs">
+              {cart.map(item => (
+                <div key={item.cartItemId} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
+                  <div className="truncate">
+                    <p className="font-bold text-white truncate">{item.name}</p>
+                    <p className="text-[11px] text-slate-400">Qty: {item.quantity} × ₹{item.price}</p>
+                  </div>
+                  <span className="font-bold text-white shrink-0">₹{item.price * item.quantity}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Calculations with clear Delivery Fee */}
+            <div className="space-y-2 pt-3 border-t border-slate-800 text-xs text-slate-400">
+              <div className="flex justify-between">
+                <span>Items Subtotal</span>
+                <span className="text-slate-200 font-semibold">₹{subtotal}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span>Delivery Slot</span>
+                <span className={deliveryFee > 0 ? "text-amber-400 font-bold" : "text-emerald-400 font-semibold"}>
+                  {deliveryFee > 0 ? "+₹10 (⚡ Super Express)" : "Free (Regular)"}
+                </span>
+              </div>
+              <div className="flex justify-between text-base font-extrabold text-white pt-2 border-t border-slate-800">
+                <span>Total Amount</span>
+                <span className="text-emerald-400 text-lg font-black">₹{total}</span>
+              </div>
+            </div>
+
+            {/* Place Order CTA Button */}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm shadow-xl shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin text-slate-950" />
+                  <span>Opening Razorpay Gateway...</span>
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="w-5 h-5 text-slate-950" />
+                  <span>Proceed to Pay ₹{total} via Razorpay</span>
+                </>
+              )}
+            </button>
+
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+              <span>Hostel delivery guaranteed by CU Student Network</span>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
