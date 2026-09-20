@@ -103,30 +103,30 @@ export default function BlankA4SheetsPage() {
   });
 
   return (
-    <div className="space-y-8 pb-20">
+    <div className="space-y-6 sm:space-y-8 pt-3 sm:pt-6 pb-32 sm:pb-24">
       
       {/* 1. Connected Nav Buttons */}
       <PageNavButtons />
 
       {/* 2. Top Header */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-3">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-400 text-xs font-bold">
+      <div className="max-w-4xl mx-auto px-3.5 sm:px-6 text-center space-y-2.5 sm:space-y-3">
+        <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-400 text-[11px] sm:text-xs font-bold">
           <Layers className="w-3.5 h-3.5" />
           <span>Original JK Copier 75 GSM A4 Paper</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
           Blank A4 Sheets
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto">
+        <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto px-1">
           High-opacity 75 GSM paper with zero ink bleed. Available in 5 pack sizes: 12, 50, 100, 250, or 500 sheets. Delivered directly to your hostel floor.
         </p>
 
         {/* Quick Pack Size Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1">
           {blankSheetPacks.map(pack => (
             <span
               key={pack.id}
-              className="text-xs font-bold px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-300"
+              className="text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-300 shadow-sm"
             >
               {pack.sheetCount} Sheets: <span className="text-emerald-400 font-extrabold">₹{pack.price}</span>
             </span>
@@ -135,8 +135,8 @@ export default function BlankA4SheetsPage() {
       </div>
 
       {/* 3. The 5 Product Cards Grid (10, 50, 100, 250, 500 Sheets) */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6">
           {blankSheetPacks.map(product => (
             <ProductCard key={product.id} product={product} />
           ))}
@@ -144,9 +144,9 @@ export default function BlankA4SheetsPage() {
       </div>
 
       {/* 4. Trust & Delivery Highlights */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-4">
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-xs pt-2 sm:pt-4">
+        <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
             <Clock className="w-4 h-4" />
           </div>
           <div>
@@ -155,8 +155,8 @@ export default function BlankA4SheetsPage() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400">
+        <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400 shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div>
@@ -165,8 +165,8 @@ export default function BlankA4SheetsPage() {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
+        <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
+          <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div>

@@ -38,17 +38,17 @@ export default function Login() {
       <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-10 right-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-2xl border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6 relative z-10">
+      <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-2xl border border-slate-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl space-y-5 sm:space-y-6 relative z-10">
         
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl p-0.5 shadow-xl mx-auto flex items-center justify-center bg-gradient-to-tr from-emerald-600 via-teal-500 to-indigo-500 shadow-emerald-500/20">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl p-0.5 shadow-xl mx-auto flex items-center justify-center bg-gradient-to-tr from-emerald-600 via-teal-500 to-indigo-500 shadow-emerald-500/20">
             <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center">
-              <Lock className="w-7 h-7 text-emerald-400" />
+              <Lock className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400" />
             </div>
           </div>
 
-          <h1 className="text-2xl font-black text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
             CU Store Portal Login
           </h1>
           <p className="text-xs text-slate-400">
@@ -77,7 +77,7 @@ export default function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Enter user name"
-              className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all"
+              className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-4 py-3 text-base sm:text-sm text-white outline-none transition-all"
               autoFocus
             />
           </div>
@@ -93,7 +93,7 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter password"
-              className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-4 py-3 text-sm text-white outline-none transition-all font-mono"
+              className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-4 py-3 text-base sm:text-sm text-white outline-none transition-all font-mono"
             />
           </div>
 

@@ -4,8 +4,8 @@ import { BookOpen, MapPin, Clock, Phone, ShieldCheck, Heart } from 'lucide-react
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-950 border-t border-slate-800 text-slate-400 text-sm mt-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <footer className="bg-slate-950 border-t border-slate-800 text-slate-400 text-sm mt-12 sm:mt-20 pb-28 md:pb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand */}
           <div className="space-y-4 md:col-span-1">

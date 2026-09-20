@@ -33,7 +33,7 @@ export default function ProductCard({ product }) {
   return (
     <div className="bg-slate-900/70 backdrop-blur-sm rounded-2xl border border-slate-800 hover:border-slate-700/80 transition-all duration-300 hover:shadow-xl hover:shadow-emerald-950/20 flex flex-col h-full overflow-hidden group">
       {/* Product Image with exact Aspect Ratio */}
-      <div className="p-3 pb-0">
+      <div className="p-2.5 sm:p-3 pb-0">
         <ProductImagePlaceholder
           src={product.image}
           alt={product.name}
@@ -46,11 +46,11 @@ export default function ProductCard({ product }) {
       </div>
 
       {/* Body Content */}
-      <div className="p-4 flex flex-col flex-grow justify-between space-y-3">
+      <div className="p-3.5 sm:p-4 flex flex-col flex-grow justify-between space-y-2.5 sm:space-y-3">
         <div>
           {/* Category & Rating */}
           <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-            <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+            <span className="text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
               {product.department}
             </span>
             <div className="flex items-center gap-1 text-amber-400 font-semibold text-xs">
@@ -61,21 +61,21 @@ export default function ProductCard({ product }) {
           </div>
 
           {/* Product Name */}
-          <h3 className="font-bold text-white text-base leading-snug group-hover:text-emerald-300 transition-colors line-clamp-2">
+          <h3 className="font-bold text-white text-sm sm:text-base leading-snug group-hover:text-emerald-300 transition-colors line-clamp-2">
             {product.name}
           </h3>
 
           {/* Description */}
-          <p className="text-xs text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
+          <p className="text-xs text-slate-400 mt-1 sm:mt-1.5 line-clamp-2 leading-relaxed">
             {product.description}
           </p>
 
           {/* Dynamic Options (if any, like format or ruling type) */}
           {product.options && product.options.length > 0 && (
-            <div className="mt-3 space-y-2 pt-2 border-t border-slate-800/80">
+            <div className="mt-2.5 sm:mt-3 space-y-1.5 sm:space-y-2 pt-2 border-t border-slate-800/80">
               {product.options.map(opt => (
                 <div key={opt.name} className="text-xs">
-                  <span className="text-[11px] text-slate-400 font-medium mr-2">{opt.name}:</span>
+                  <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium mr-2">{opt.name}:</span>
                   <div className="flex flex-wrap gap-1.5 mt-1">
                     {opt.values.map(val => {
                       const isSelected = selectedOptions[opt.name] === val;
@@ -84,7 +84,7 @@ export default function ProductCard({ product }) {
                           type="button"
                           key={val}
                           onClick={() => handleOptionChange(opt.name, val)}
-                          className={`text-[11px] px-2 py-1 rounded-md transition-all font-medium ${
+                          className={`text-[11px] px-2.5 py-1 rounded-md transition-all font-medium ${
                             isSelected
                               ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
                               : 'bg-slate-800/60 text-slate-400 border border-slate-700/60 hover:text-slate-200'
@@ -102,17 +102,17 @@ export default function ProductCard({ product }) {
         </div>
 
         {/* Price & Action */}
-        <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-3">
+        <div className="pt-2.5 sm:pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 sm:gap-3">
           <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xl font-extrabold text-white">₹{product.price}</span>
+            <div className="flex items-baseline gap-1 sm:gap-1.5">
+              <span className="text-lg sm:text-xl font-extrabold text-white">₹{product.price}</span>
               {product.originalPrice && (
-                <span className="text-xs text-slate-500 line-through font-medium">₹{product.originalPrice}</span>
+                <span className="text-[11px] sm:text-xs text-slate-500 line-through font-medium">₹{product.originalPrice}</span>
               )}
             </div>
             {discountPercent > 0 && (
-              <span className="text-[10px] font-bold text-emerald-400">
-                Save {discountPercent}% for students
+              <span className="text-[10px] font-bold text-emerald-400 block">
+                Save {discountPercent}%
               </span>
             )}
           </div>
@@ -120,7 +120,7 @@ export default function ProductCard({ product }) {
           <button
             type="button"
             onClick={handleAddToCart}
-            className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 ${
+            className={`flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer min-h-[40px] shrink-0 ${
               isAdded
                 ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30'
                 : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/30'
