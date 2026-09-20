@@ -111,17 +111,17 @@ export default function Checkout() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-8">
       {/* Top back navigation */}
-      <div className="mb-6">
+      <div className="mb-4 sm:mb-6">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-emerald-400 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-emerald-400 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Store</span>
         </Link>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-2">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1 sm:mt-2">
           Hostel Checkout & Delivery
         </h1>
         <p className="text-xs sm:text-sm text-slate-400">
@@ -129,23 +129,23 @@ export default function Checkout() {
         </p>
       </div>
 
-      <form onSubmit={handleFormSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <form onSubmit={handleFormSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 pb-12">
         
         {/* Left 7 Columns: Form Fields */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4 sm:space-y-6">
           
-          {/* 1. Student & Contact Info (UID removed as requested) */}
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+          {/* 1. Student & Contact Info */}
+          <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-slate-800 space-y-3 sm:space-y-4">
             <div className="flex items-center gap-2">
               <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
                 1
               </span>
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+              <h2 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
                 Student & Contact Details
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs">
               <div>
                 <label className="block text-slate-400 font-medium mb-1.5">Full Name</label>
                 <input
@@ -154,7 +154,7 @@ export default function Checkout() {
                   value={deliveryInfo.studentName}
                   onChange={(e) => setDeliveryInfo(p => ({ ...p, studentName: e.target.value }))}
                   placeholder="e.g. Mayank Sharma"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none"
                 />
               </div>
 
@@ -166,7 +166,7 @@ export default function Checkout() {
                   value={deliveryInfo.whatsapp}
                   onChange={(e) => setDeliveryInfo(p => ({ ...p, whatsapp: e.target.value }))}
                   placeholder="10-digit mobile number"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none"
                 />
               </div>
 
@@ -177,17 +177,17 @@ export default function Checkout() {
           </div>
 
           {/* 2. Hostel & Room Location */}
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-4">
+          <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-slate-800 space-y-3 sm:space-y-4">
             <div className="flex items-center gap-2">
               <span className="w-6 h-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
                 2
               </span>
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+              <h2 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
                 Hostel Drop Location
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs">
               <div>
                 <label className="block text-slate-300 font-bold mb-1.5">
                   Hostel Block <span className="text-rose-500 font-black">*</span>
@@ -196,7 +196,7 @@ export default function Checkout() {
                   required
                   value={deliveryInfo.hostel}
                   onChange={(e) => setDeliveryInfo(p => ({ ...p, hostel: e.target.value }))}
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none cursor-pointer"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none cursor-pointer"
                 >
                   <option value="">-- Choose Hostel * --</option>
                   {CU_HOSTELS.map((group) => {
@@ -224,7 +224,7 @@ export default function Checkout() {
                   value={deliveryInfo.roomNumber}
                   onChange={(e) => setDeliveryInfo(p => ({ ...p, roomNumber: e.target.value }))}
                   placeholder="Ex: 312 or Gate 1 Desk"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none"
                 />
               </div>
 
@@ -235,7 +235,7 @@ export default function Checkout() {
                   value={deliveryInfo.deliveryNotes}
                   onChange={(e) => setDeliveryInfo(p => ({ ...p, deliveryNotes: e.target.value }))}
                   placeholder="e.g. Leave with guard if late / Call upon arrival"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-white outline-none"
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none"
                 />
               </div>
             </div>

@@ -14,6 +14,7 @@ import ManagerDashboard from './pages/manager/ManagerDashboard';
 import SuperAdminDashboard from './pages/admin/SuperAdminDashboard';
 import Login from './pages/auth/Login';
 import ProtectedRoute from './components/common/ProtectedRoute';
+import MobileBottomNav from './components/layout/MobileBottomNav';
 
 export default function App() {
   return (
@@ -73,6 +74,7 @@ export default function App() {
                   <Route path="*" element={<Navigate to="/practical-files" replace />} />
                 </Routes>
               </main>
+              <MobileBottomNav />
               <CartDrawer />
               <Footer />
             </div>

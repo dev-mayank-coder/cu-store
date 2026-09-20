@@ -56,8 +56,8 @@ export default function CartDrawer() {
         className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity cursor-pointer"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10 w-full justify-end">
+        <div className="w-full sm:w-[440px] max-w-full bg-slate-900 border-l border-slate-800 shadow-2xl flex flex-col h-[100dvh]">
           
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
@@ -234,7 +234,7 @@ export default function CartDrawer() {
                       }}
                       className={`w-full bg-slate-950 border ${
                         validationError && !deliveryInfo.hostel ? 'border-rose-500 ring-1 ring-rose-500' : 'border-slate-800'
-                      } focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none cursor-pointer`}
+                      } focus:border-emerald-500 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none cursor-pointer`}
                       required
                     >
                       <option value="">-- Choose Hostel * --</option>
@@ -270,7 +270,7 @@ export default function CartDrawer() {
                       }}
                       className={`w-full bg-slate-950 border ${
                         validationError && !deliveryInfo.roomNumber ? 'border-rose-500 ring-1 ring-rose-500' : 'border-slate-800'
-                      } focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-white outline-none`}
+                      } focus:border-emerald-500 rounded-xl px-3 py-2.5 sm:py-2 text-base sm:text-xs text-white outline-none`}
                       required
                     />
                   </div>
@@ -294,7 +294,7 @@ export default function CartDrawer() {
               <button
                 type="button"
                 onClick={handleCheckout}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 sm:py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[46px]"
               >
                 <span>Proceed to Hostel Checkout</span>
                 <ArrowRight className="w-4 h-4 stroke-[2.5]" />
