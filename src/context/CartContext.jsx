@@ -3,6 +3,8 @@ import {
   isSupabaseConfigured,
   fetchOrdersFromSupabase,
   fetchMyOrdersFromSupabase,
+  fetchUserOrdersFromSupabase,
+  fetchProductsFromSupabase,
   fetchOrderByIdFromSupabase,
   fetchOrdersByPhoneFromSupabase,
   insertOrderToSupabase,
@@ -12,6 +14,7 @@ import {
   normalizeOrderFromDb,
   getSupabase
 } from '../utils/supabase';
+import { INITIAL_PRODUCTS } from '../data/mockProducts';
 
 const CartContext = createContext(null);
 
@@ -270,7 +273,7 @@ export function CartProvider({ children }) {
   const [isSupabaseConnected, setIsSupabaseConnected] = useState(() => isSupabaseConfigured());
   const [isDbSyncing, setIsDbSyncing] = useState(false);
 
-  // Fetch orders from Supabase on mount or config change
+  // Fetch orders from Supabase on mount, login, or config change
   const reloadSupabaseOrders = useCallback(async () => {
     if (!isSupabaseConfigured()) {
       setIsSupabaseConnected(false);
@@ -278,7 +281,7 @@ export function CartProvider({ children }) {
     }
     setIsDbSyncing(true);
     try {
-      // Check user role from secure auth session
+      // 1. Check user role and identity from secure session & delivery preferences
       const authUser = (() => {
         try {
           const s = localStorage.getItem('cu_auth_user');
@@ -292,7 +295,7 @@ export function CartProvider({ children }) {
         // Staff Console loads all campus orders for queue processing
         remote = await fetchOrdersFromSupabase();
       } else {
-        // Normal students strictly query ONLY their verified device order IDs
+        // Normal students: securely query ONLY their orders from database
         const savedOrderIds = (() => {
           try {
             const s = localStorage.getItem('cu_my_order_ids');
@@ -300,10 +303,57 @@ export function CartProvider({ children }) {
           } catch { return []; }
         })();
 
-        if (Array.isArray(savedOrderIds) && savedOrderIds.length > 0) {
-          remote = await fetchMyOrdersFromSupabase(savedOrderIds);
-        } else {
-          remote = [];
+        const currentUid = (authUser?.uid || deliveryInfo?.uid || '').trim();
+        const currentPhone = (authUser?.phone || deliveryInfo?.whatsapp || '').replace(/\D/g, '').slice(-10);
+
+        // First attempt: Backend API for server-side verification
+        let userOrders = null;
+        if (currentUid || currentPhone.length === 10) {
+          try {
+            const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+            const queryParams = new URLSearchParams();
+            if (currentUid) queryParams.append('uid', currentUid);
+            if (currentPhone.length === 10) queryParams.append('phone', currentPhone);
+            if (savedOrderIds.length > 0) queryParams.append('orderIds', savedOrderIds.join(','));
+
+            const res = await fetch(`${baseUrl}/api/orders/my-orders?${queryParams.toString()}`, {
+              signal: AbortSignal.timeout(3500)
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data.success && Array.isArray(data.orders)) {
+                userOrders = data.orders.map(normalizeOrderFromDb);
+              }
+            }
+          } catch {
+            // Backend offline or unreachable, fall through to direct Supabase query
+          }
+        }
+
+        // Direct database query fallback
+        if (!userOrders) {
+          userOrders = await fetchUserOrdersFromSupabase({
+            uid: currentUid,
+            phone: currentPhone,
+            orderIds: savedOrderIds
+          });
+        }
+
+        remote = userOrders || [];
+
+        // Synchronize retrieved order IDs to student device state
+        if (Array.isArray(remote) && remote.length > 0) {
+          setMyOrderIds(prev => {
+            const existing = new Set(prev);
+            const combined = [...prev];
+            remote.forEach(r => {
+              if (r.id && !existing.has(r.id)) {
+                existing.add(r.id);
+                combined.push(r.id);
+              }
+            });
+            return combined;
+          });
         }
       }
 
@@ -323,7 +373,7 @@ export function CartProvider({ children }) {
     } finally {
       setIsDbSyncing(false);
     }
-  }, []);
+  }, [deliveryInfo?.uid, deliveryInfo?.whatsapp]);
 
   // Master Admin Order Purge: deletes all previous orders from state, cache & Supabase
   const clearAllOrders = async () => {
@@ -346,7 +396,11 @@ export function CartProvider({ children }) {
     };
 
     window.addEventListener('cu-supabase-config-changed', handleConfigChange);
-    return () => window.removeEventListener('cu-supabase-config-changed', handleConfigChange);
+    window.addEventListener('cu-auth-user-changed', handleConfigChange);
+    return () => {
+      window.removeEventListener('cu-supabase-config-changed', handleConfigChange);
+      window.removeEventListener('cu-auth-user-changed', handleConfigChange);
+    };
   }, [reloadSupabaseOrders]);
 
   // Realtime Supabase PostgreSQL change listener (Strictly scoped to protect student privacy)
@@ -615,14 +669,108 @@ export function CartProvider({ children }) {
     }
   };
 
-  // Re-order existing order items into current cart
-  const reorder = (orderId) => {
+  // Buy Again / Reorder: Safely reorder items from a past order with CURRENT prices & stock validation
+  const reorder = async (orderId) => {
     const order = orders.find(o => o.id === orderId);
-    if (!order || !order.items) return;
-    order.items.forEach(item => {
-      addToCart(item, item.selectedOptions || {}, item.quantity || 1);
-    });
-    setIsCartOpen(true);
+    if (!order || !Array.isArray(order.items) || order.items.length === 0) {
+      return { success: false, addedCount: 0, unavailableCount: 0, message: "Order not found or empty" };
+    }
+
+    // 1. Fetch live product catalog overrides directly from database
+    let dbOverrides = {};
+    try {
+      dbOverrides = (await fetchProductsFromSupabase()) || {};
+    } catch {
+      dbOverrides = {};
+    }
+
+    const addedItems = [];
+    const unavailableItems = [];
+    const priceChangedItems = [];
+
+    // 2. Process each product from historical order
+    for (const item of order.items) {
+      const catalogItem = INITIAL_PRODUCTS.find(p => p.id === item.id);
+      const dbOverride = dbOverrides[item.id];
+
+      // Check if product was permanently deleted / discontinued from catalog
+      if (!catalogItem && !dbOverride) {
+        unavailableItems.push({
+          id: item.id,
+          name: item.name,
+          reason: "Product no longer available in catalog",
+          status: "deleted"
+        });
+        continue;
+      }
+
+      // CURRENT price from database (CRITICAL: NEVER reuse old historical price)
+      const currentPrice = dbOverride?.price !== undefined
+        ? Number(dbOverride.price)
+        : (catalogItem?.price !== undefined ? Number(catalogItem.price) : Number(item.price));
+
+      // CURRENT stock from database
+      const currentStock = dbOverride?.stock !== undefined
+        ? Number(dbOverride.stock)
+        : (catalogItem?.stock !== undefined ? Number(catalogItem.stock) : 50);
+
+      // Check stock restrictions (out-of-stock items are NOT added to cart)
+      if (currentStock <= 0) {
+        unavailableItems.push({
+          id: item.id,
+          name: catalogItem?.name || item.name,
+          reason: "Currently Out of Stock",
+          status: "out_of_stock"
+        });
+        continue;
+      }
+
+      // Quantity to add: capped by current stock
+      const requestedQty = Math.max(1, parseInt(item.quantity, 10) || 1);
+      const qtyToAdd = Math.min(requestedQty, currentStock);
+
+      // Add to cart with CURRENT product metadata and CURRENT price
+      const productToAdd = {
+        id: item.id,
+        name: catalogItem?.name || item.name,
+        price: currentPrice, // CRITICAL: Live database price
+        originalPrice: dbOverride?.originalPrice || catalogItem?.originalPrice || currentPrice,
+        image: catalogItem?.image || item.image,
+        category: catalogItem?.category || item.category,
+        aspectRatio: catalogItem?.aspectRatio || item.aspectRatio || "4:3",
+        selectedOptions: item.selectedOptions || {}
+      };
+
+      addToCart(productToAdd, item.selectedOptions || {}, qtyToAdd);
+
+      addedItems.push({
+        ...productToAdd,
+        quantity: qtyToAdd,
+        oldPrice: item.price,
+        isPriceChanged: currentPrice !== item.price
+      });
+
+      if (currentPrice !== item.price) {
+        priceChangedItems.push({
+          name: productToAdd.name,
+          oldPrice: item.price,
+          newPrice: currentPrice
+        });
+      }
+    }
+
+    if (addedItems.length > 0) {
+      setIsCartOpen(true);
+    }
+
+    return {
+      success: addedItems.length > 0,
+      addedCount: addedItems.length,
+      unavailableCount: unavailableItems.length,
+      addedItems,
+      unavailableItems,
+      priceChanges: priceChangedItems
+    };
   };
 
   // Quick test order generator: rotates through Zakir (A, B, C, D) and NC (1..11)
