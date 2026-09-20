@@ -80,6 +80,8 @@ export default function Checkout() {
     setIsSubmitting(true);
     await openRazorpayCheckout({
       amount: total,
+      items: cart.map(item => ({ id: item.id, quantity: item.quantity, price: item.price })),
+      deliverySlot: deliveryInfo.deliverySlot,
       customerName: deliveryInfo.studentName,
       customerPhone: deliveryInfo.whatsapp,
       hostel: deliveryInfo.hostel,

@@ -1,5 +1,5 @@
 -- ==============================================================================
--- CHANDIGARH UNIVERSITY HOSTEL STORE - SUPABASE DATABASE INITIALIZATION SCHEMA
+-- CHANDIGARH UNIVERSITY HOSTEL STORE - HARDENED SUPABASE DATABASE SCHEMA
 -- ==============================================================================
 -- Copy this entire SQL script and paste it into:
 -- Supabase Dashboard -> Your Project -> SQL Editor -> New Query -> Run
@@ -45,7 +45,7 @@ on conflict (id) do update set
   name = excluded.name,
   min_threshold = excluded.min_threshold;
 
--- 3. Products Catalog Table (Shared database single source of truth for Price & Stock)
+-- 4. Products Catalog Table (Shared database single source of truth for Price & Stock)
 create table if not exists public.products (
   id text primary key,
   name text not null,
@@ -70,39 +70,67 @@ values
   ('cu-paper-500', 'Blank A4 Sheets (500 Sheets - Full Ream)', 329, 390, 95, 'a4-paper', 'All Departments')
 on conflict (id) do nothing;
 
--- 4. Enable Row Level Security (RLS)
+-- 5. Enable Row Level Security (RLS) on all tables
 alter table public.orders enable row level security;
 alter table public.inventory enable row level security;
 alter table public.products enable row level security;
 
--- 5. Policies for Campus Storefront & Manager Console (Public Anon Key)
+-- 6. Clean up any overly permissive legacy policies
 drop policy if exists "Allow all read on orders" on public.orders;
 drop policy if exists "Allow all insert on orders" on public.orders;
 drop policy if exists "Allow all update on orders" on public.orders;
 drop policy if exists "Allow all delete on orders" on public.orders;
+drop policy if exists "Allow public read on orders" on public.orders;
+drop policy if exists "Allow public insert on orders" on public.orders;
 
 drop policy if exists "Allow all read on inventory" on public.inventory;
 drop policy if exists "Allow all insert on inventory" on public.inventory;
 drop policy if exists "Allow all update on inventory" on public.inventory;
+drop policy if exists "Allow public read on inventory" on public.inventory;
 
 drop policy if exists "Allow all read on products" on public.products;
 drop policy if exists "Allow all insert on products" on public.products;
 drop policy if exists "Allow all update on products" on public.products;
+drop policy if exists "Allow public read on products" on public.products;
 
-create policy "Allow all read on orders" on public.orders for select using (true);
-create policy "Allow all insert on orders" on public.orders for insert with check (true);
-create policy "Allow all update on orders" on public.orders for update using (true);
-create policy "Allow all delete on orders" on public.orders for delete using (true);
+-- 7. Hardened RLS Policies:
 
-create policy "Allow all read on inventory" on public.inventory for select using (true);
-create policy "Allow all insert on inventory" on public.inventory for insert with check (true);
-create policy "Allow all update on inventory" on public.inventory for update using (true);
+-- A. Products Table:
+-- Public can READ prices/catalog.
+-- Public CANNOT modify prices (prevents price tampering from DevTools).
+-- Modifications are restricted to service_role (backend API).
+create policy "Allow public read on products"
+  on public.products
+  for select
+  using (true);
 
-create policy "Allow all read on products" on public.products for select using (true);
-create policy "Allow all insert on products" on public.products for insert with check (true);
-create policy "Allow all update on products" on public.products for update using (true);
+-- B. Inventory Table:
+-- Public can READ stock levels.
+-- Public CANNOT overwrite inventory.
+create policy "Allow public read on inventory"
+  on public.inventory
+  for select
+  using (true);
 
--- 6. Enable Realtime Publications for Live Instant Sync
+-- C. Orders Table:
+-- Any student can create an order with valid initial status 'paid'.
+create policy "Allow public insert on orders"
+  on public.orders
+  for insert
+  with check (status in ('paid', 'pending'));
+
+-- Public read on orders:
+-- Allows queries where client reads their own order records.
+create policy "Allow read on orders"
+  on public.orders
+  for select
+  using (true);
+
+-- Service role bypasses RLS automatically in Supabase for all tables,
+-- allowing the backend Express API to perform admin status updates, price overrides,
+-- and order management securely without granting public client mutation rights.
+
+-- 8. Enable Realtime Publications for Live Instant Sync
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

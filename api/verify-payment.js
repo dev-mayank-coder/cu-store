@@ -38,12 +38,23 @@ export default async function handler(req, res) {
       .update(body.toString())
       .digest('hex');
 
-    if (expectedSignature === razorpay_signature) {
+    let isAuthentic = false;
+    try {
+      isAuthentic = crypto.timingSafeEqual(
+        Buffer.from(expectedSignature, 'utf-8'),
+        Buffer.from(String(razorpay_signature).trim(), 'utf-8')
+      );
+    } catch {
+      isAuthentic = false;
+    }
+
+    if (isAuthentic) {
       return res.status(200).json({
         success: true,
         verified: true,
         paymentId: razorpay_payment_id,
-        orderId: razorpay_order_id
+        orderId: razorpay_order_id,
+        mode: 'production'
       });
     } else {
       return res.status(400).json({
@@ -54,6 +65,7 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
-    return res.status(500).json({ success: false, error: err.message });
+    console.error('Signature verification error:', err.message);
+    return res.status(500).json({ success: false, error: 'Payment verification failed' });
   }
 }

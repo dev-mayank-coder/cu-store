@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Lock, ArrowRight, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { ROLE_HASHES } from '../../utils/security';
 
 export default function ProtectedRoute({ allowedRoles = [], children }) {
-  const { isManagerAuthenticated, isAdminAuthenticated, login } = useAuth();
+  const { isManagerAuthenticated, isAdminAuthenticated, login, logout } = useAuth();
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [error, setError] = useState('');
@@ -13,7 +14,61 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
   const requiresAdmin = allowedRoles.includes('admin') && allowedRoles.length === 1;
   const requiresManager = allowedRoles.includes('manager') || allowedRoles.includes('admin');
 
-  const isAuthorized = requiresAdmin ? isAdminAuthenticated : requiresManager ? isManagerAuthenticated : false;
+  // Strict Token Validation: Ensure a valid cryptographic token exists to prevent localStorage spoofing
+  const [isTokenValid, setIsTokenValid] = useState(() => {
+    try {
+      const token = sessionStorage.getItem('cu_auth_token') || localStorage.getItem('cu_auth_token');
+      if (!token) return false;
+      if (requiresAdmin && token !== ROLE_HASHES.admin && !token.includes('.')) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  // Verify HMAC session token with backend if online
+  useEffect(() => {
+    const token = sessionStorage.getItem('cu_auth_token') || localStorage.getItem('cu_auth_token');
+    if (!token) {
+      setIsTokenValid(false);
+      return;
+    }
+
+    let isMounted = true;
+    const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    fetch(`${baseUrl}/api/auth/validate-session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ token }),
+      signal: AbortSignal.timeout(3000)
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (!isMounted) return;
+        if (data && data.valid === false) {
+          // Token is forged or expired: revoke access immediately
+          setIsTokenValid(false);
+          logout();
+        } else if (data && data.valid === true) {
+          if (requiresAdmin && data.role !== 'admin') {
+            setIsTokenValid(false);
+          } else {
+            setIsTokenValid(true);
+          }
+        }
+      })
+      .catch(() => {
+        // Backend offline (preview mode): rely on cryptographic hash check
+      });
+
+    return () => { isMounted = false; };
+  }, [requiresAdmin, logout]);
+
+  const hasContextAuth = requiresAdmin ? isAdminAuthenticated : requiresManager ? isManagerAuthenticated : false;
+  const isAuthorized = hasContextAuth && isTokenValid;
 
   if (!isAuthorized) {
     const handleUnlock = async (e) => {
@@ -35,6 +90,8 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
           setError('Super Administrator privileges required.');
         } else if (requiresManager && res.role !== 'manager' && res.role !== 'admin') {
           setError('Manager privileges required.');
+        } else {
+          setIsTokenValid(true);
         }
       } catch (err) {
         setIsSubmitting(false);

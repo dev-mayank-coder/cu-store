@@ -2,6 +2,9 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import {
   isSupabaseConfigured,
   fetchOrdersFromSupabase,
+  fetchMyOrdersFromSupabase,
+  fetchOrderByIdFromSupabase,
+  fetchOrdersByPhoneFromSupabase,
   insertOrderToSupabase,
   updateOrderStatusInSupabase,
   deleteOrderFromSupabase,
@@ -218,28 +221,45 @@ export function CartProvider({ children }) {
     });
   };
 
-  const trackOrder = (identifier) => {
+  const trackOrder = async (identifier) => {
     if (!identifier) return false;
     const clean = identifier.trim().toUpperCase();
     const cleanDigits = identifier.replace(/\D/g, '').slice(-10);
 
-    // 1. By Order ID
+    // 1. Check in-memory orders
     const foundById = orders.filter(o => (o.id || '').toUpperCase() === clean);
     if (foundById.length > 0) {
       foundById.forEach(o => registerMyOrderId(o.id));
       return true;
     }
 
-    // 2. By 10-digit Mobile Number
-    if (cleanDigits.length === 10) {
-      const foundByPhone = orders.filter(o => {
-        const oPhone = (o.customer?.phone || '').replace(/\D/g, '').slice(-10);
-        return oPhone === cleanDigits;
-      });
-      if (foundByPhone.length > 0) {
-        foundByPhone.forEach(o => registerMyOrderId(o.id));
-        setDeliveryInfo(prev => ({ ...prev, whatsapp: cleanDigits }));
-        return true;
+    // 2. Targeted query directly against database (no full table scan)
+    if (isSupabaseConfigured()) {
+      try {
+        // Targeted query by Order ID
+        const remoteOrder = await fetchOrderByIdFromSupabase(clean);
+        if (remoteOrder) {
+          registerMyOrderId(remoteOrder.id);
+          setOrders(prev => [remoteOrder, ...prev.filter(o => o.id !== remoteOrder.id)]);
+          return true;
+        }
+
+        // Targeted query by 10-digit Phone
+        if (cleanDigits.length === 10) {
+          const phoneOrders = await fetchOrdersByPhoneFromSupabase(cleanDigits);
+          if (phoneOrders && phoneOrders.length > 0) {
+            phoneOrders.forEach(o => registerMyOrderId(o.id));
+            setOrders(prev => {
+              const existingIds = new Set(prev.map(p => p.id));
+              const newOnes = phoneOrders.filter(p => !existingIds.has(p.id));
+              return [...newOnes, ...prev];
+            });
+            setDeliveryInfo(prev => ({ ...prev, whatsapp: cleanDigits }));
+            return true;
+          }
+        }
+      } catch (err) {
+        console.warn("Targeted order track query error:", err);
       }
     }
 
@@ -258,7 +278,35 @@ export function CartProvider({ children }) {
     }
     setIsDbSyncing(true);
     try {
-      const remote = await fetchOrdersFromSupabase();
+      // Check user role from secure auth session
+      const authUser = (() => {
+        try {
+          const s = localStorage.getItem('cu_auth_user');
+          return s ? JSON.parse(s) : null;
+        } catch { return null; }
+      })();
+      const isStaff = authUser?.role === 'manager' || authUser?.role === 'admin';
+
+      let remote = null;
+      if (isStaff) {
+        // Staff Console loads all campus orders for queue processing
+        remote = await fetchOrdersFromSupabase();
+      } else {
+        // Normal students strictly query ONLY their verified device order IDs
+        const savedOrderIds = (() => {
+          try {
+            const s = localStorage.getItem('cu_my_order_ids');
+            return s ? JSON.parse(s) : [];
+          } catch { return []; }
+        })();
+
+        if (Array.isArray(savedOrderIds) && savedOrderIds.length > 0) {
+          remote = await fetchMyOrdersFromSupabase(savedOrderIds);
+        } else {
+          remote = [];
+        }
+      }
+
       if (remote && Array.isArray(remote)) {
         setIsSupabaseConnected(true);
         setOrders(prev => {
@@ -267,7 +315,7 @@ export function CartProvider({ children }) {
           return [...inFlight, ...remote];
         });
       } else {
-        setIsSupabaseConnected(false);
+        setIsSupabaseConnected(Boolean(isStaff));
       }
     } catch (err) {
       console.warn("Supabase fetch error, fallback to local:", err);
@@ -301,7 +349,7 @@ export function CartProvider({ children }) {
     return () => window.removeEventListener('cu-supabase-config-changed', handleConfigChange);
   }, [reloadSupabaseOrders]);
 
-  // Realtime Supabase PostgreSQL change listener
+  // Realtime Supabase PostgreSQL change listener (Strictly scoped to protect student privacy)
   useEffect(() => {
     const client = getSupabase();
     if (!client || !isSupabaseConfigured()) return;
@@ -309,13 +357,24 @@ export function CartProvider({ children }) {
     const channel = client
       .channel('cu_orders_realtime_stream')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
+        const authUser = (() => {
+          try {
+            const s = localStorage.getItem('cu_auth_user');
+            return s ? JSON.parse(s) : null;
+          } catch { return null; }
+        })();
+        const isStaff = authUser?.role === 'manager' || authUser?.role === 'admin';
+
         if (payload.eventType === 'INSERT') {
           const newOrder = normalizeOrderFromDb(payload.new);
           if (newOrder) {
-            setOrders(prev => {
-              if (prev.some(o => o.id === newOrder.id)) return prev;
-              return [newOrder, ...prev];
-            });
+            // Only add to state if viewer is staff OR order belongs to this student
+            if (isStaff || myOrderIds.includes(newOrder.id)) {
+              setOrders(prev => {
+                if (prev.some(o => o.id === newOrder.id)) return prev;
+                return [newOrder, ...prev];
+              });
+            }
           }
         } else if (payload.eventType === 'UPDATE') {
           const updated = normalizeOrderFromDb(payload.new);
@@ -337,7 +396,7 @@ export function CartProvider({ children }) {
     return () => {
       client.removeChannel(channel);
     };
-  }, [isSupabaseConnected]);
+  }, [isSupabaseConnected, myOrderIds]);
 
   // Realtime multi-tab / multi-window synchronization
   useEffect(() => {
