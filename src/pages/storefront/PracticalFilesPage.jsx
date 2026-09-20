@@ -248,7 +248,7 @@ export default function PracticalFilesPage() {
           </div>
           <div>
             <p className="font-bold text-white">Instant Online Payment</p>
-            <p className="text-slate-400 text-[11px] sm:text-xs">Razorpay UPI, QR & Cards</p>
+            <p className="text-slate-400 text-[11px] sm:text-xs">Cashfree UPI, QR & Cards</p>
           </div>
         </div>
       </div>

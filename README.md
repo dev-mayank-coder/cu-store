@@ -9,7 +9,7 @@ A full-stack, high-performance e-commerce platform built specifically for studen
 - **Frontend:** React 19, React Router v7, Tailwind CSS v3, PostCSS, Autoprefixer
 - **State & Roles:** Context API (`AuthContext` with role-based routing for `student`, `manager`, `admin`, and `CartContext` with real-time price & student discount calculations)
 - **Icons & Effects:** Lucide React, Canvas Confetti
-- **Payments:** Razorpay integration & interactive UPI / Card Sandbox simulator
+- **Payments:** Cashfree Payments integration & interactive UPI / Card Sandbox simulator
 
 ---
 

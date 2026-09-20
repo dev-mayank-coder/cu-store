@@ -27,8 +27,9 @@ The API will be live at `http://localhost:5000`.
    - **Start Command**: `node server.js`
    - **Instance Type**: **Free**
 5. Add Environment Variables:
-   - `RAZORPAY_KEY_ID`: Your Razorpay Key ID
-   - `RAZORPAY_KEY_SECRET`: Your Razorpay Key Secret
+   - `CASHFREE_APP_ID`: Your Cashfree App ID (Client ID)
+   - `CASHFREE_SECRET_KEY`: Your Cashfree Secret Key
+   - `CASHFREE_MODE`: `sandbox` (or `production`)
    - `SUPABASE_URL`: `https://vkglavafvpamjuatpbpo.supabase.co`
    - `SUPABASE_ANON_KEY`: Your Supabase Anon Key
    - `FRONTEND_URL`: Your frontend URL (e.g., `https://cu-store.vercel.app`)
@@ -42,7 +43,7 @@ The API will be live at `http://localhost:5000`.
 1. Go to [railway.app](https://railway.app) and create an account.
 2. Click **New Project** -> **Deploy from GitHub repo**.
 3. Select your repo and choose `server` as the root directory.
-4. Add the environment variables (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`).
+4. Add the environment variables (`CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `CASHFREE_MODE`).
 5. Railway deploys your API automatically and gives you a free HTTPS domain.
 
 ---
@@ -59,6 +60,6 @@ The project also includes root `/api` serverless handlers. You can deploy the en
 |---|---|---|
 | `GET` | `/` | API status and overview |
 | `GET` | `/api/health` | Health check & connection status |
-| `POST` | `/api/create-razorpay-order` | Generates official Razorpay order ID |
-| `POST` | `/api/verify-payment` | Validates HMAC-SHA256 signature |
-| `POST` | `/api/webhook` | Listens for Razorpay payment captured webhooks |
+| `POST` | `/api/create-cashfree-order` | Generates official Cashfree order & payment session ID |
+| `POST` | `/api/verify-cashfree-payment` | Validates payment status against Cashfree API |
+| `POST` | `/api/cashfree-webhook` | Listens for Cashfree payment success webhooks |

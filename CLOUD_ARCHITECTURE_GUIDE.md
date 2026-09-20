@@ -14,15 +14,15 @@ This guide details the complete 6-pillar cloud stack configured for this project
 │        Vercel (Frontend)      │             │        Render (Backend API)   │
 │   • React 19 + Vite SPA       │  API Calls  │   • Express / Node.js         │
 │   • Global CDN & Edge Caching │ ──────────> │   • Port 5000 / Web Service   │
-│   • Auto CI/CD from GitHub    │             │   • Razorpay Order Creation   │
+│   • Auto CI/CD from GitHub    │             │   • Cashfree Order Creation   │
 └───────────────┬───────────────┘             └───────────────┬───────────────┘
                 │                                             │
                 ├─────────────────────────────────────────────┤
                 ▼                                             ▼
 ┌───────────────────────────────┐             ┌───────────────────────────────┐
-│     Cloudinary (Media CDN)    │             │       Razorpay (Payments)     │
+│     Cloudinary (Media CDN)    │             │       Cashfree (Payments)     │
 │   • Auto WebP/AVIF (f_auto)   │             │   • Official Student Gateway  │
-│   • Intelligent Comp (q_auto) │             │   • Server HMAC Verification  │
+│   • Intelligent Comp (q_auto) │             │   • Server Session & Verify   │
 │   • High-Res Product Assets   │             │   • Webhook Capture           │
 └───────────────────────────────┘             └───────────────────────────────┘
                                        ▲
@@ -43,7 +43,7 @@ This guide details the complete 6-pillar cloud stack configured for this project
 ```bash
 git init
 git add .
-git commit -m "Initialize production CU Campus Store with Vercel, Render, Cloudflare, Cloudinary, Razorpay"
+git commit -m "Initialize production CU Campus Store with Vercel, Render, Cloudflare, Cloudinary, Cashfree"
 git branch -M main
 ```
 
@@ -72,7 +72,7 @@ git push -u origin main
 |---|---|---|
 | `VITE_SUPABASE_URL` | `https://vkglavafvpamjuatpbpo.supabase.co` | Supabase Database |
 | `VITE_SUPABASE_ANON_KEY` | `eyJhbGciOiJIUzI1Ni...` | Supabase Public Key |
-| `VITE_RAZORPAY_KEY_ID` | `rzp_test_1DP5mmOlF5G5ag` (or live key) | Razorpay Client Key |
+| `VITE_CASHFREE_APP_ID` | `your_cashfree_app_id` (or live key) | Cashfree Client App ID |
 | `VITE_API_URL` | `https://api.yourdomain.com` (or Render URL) | Backend API endpoint |
 | `VITE_CLOUDINARY_CLOUD_NAME` | `cu-store-campus` (or your cloud name) | Cloudinary Asset Delivery |
 
@@ -95,9 +95,9 @@ git push -u origin main
 | Key | Value | Purpose |
 |---|---|---|
 | `PORT` | `5000` | Port for Express API |
-| `RAZORPAY_KEY_ID` | `rzp_test_1DP5mmOlF5G5ag` | Razorpay Key ID |
-| `RAZORPAY_KEY_SECRET` | `your_razorpay_secret` | Cryptographic signature secret |
-| `RAZORPAY_WEBHOOK_SECRET` | `your_webhook_secret` | Webhook verification |
+| `CASHFREE_APP_ID` | `your_cashfree_app_id` | Cashfree App ID |
+| `CASHFREE_SECRET_KEY` | `your_cashfree_secret_key` | Cashfree Secret Key |
+| `CASHFREE_MODE` | `sandbox` (or `production`) | Environment Mode |
 | `SUPABASE_URL` | `https://vkglavafvpamjuatpbpo.supabase.co` | Supabase Database |
 | `SUPABASE_ANON_KEY` | `eyJhbGciOiJIUzI1Ni...` | Supabase Anon Key |
 | `FRONTEND_URL` | `https://yourdomain.com` (or Vercel URL) | CORS restriction |
@@ -157,16 +157,15 @@ In **Cloudflare Dashboard → Security**:
 
 ---
 
-## 6. 💳 Payments: Razorpay
+## 6. 💳 Payments: Cashfree
 
-1. In [dashboard.razorpay.com](https://dashboard.razorpay.com):
-   - Navigate to **Settings → API Keys**.
-   - Generate your Key ID and Key Secret.
-2. In **Settings → Webhooks**:
-   - Add Webhook URL: `https://api.yourdomain.com/api/webhook` (or Render URL).
-   - Secret: Enter your `RAZORPAY_WEBHOOK_SECRET`.
-   - Active Events: Select `payment.captured`, `payment.failed`, `order.paid`.
-3. Cash on Delivery is completely disabled; all transactions process through Razorpay UPI, dynamic QR, and Cards.
+1. In [merchant.cashfree.com](https://merchant.cashfree.com):
+   - Navigate to **Payment Gateway → Developers → API Keys**.
+   - Generate your App ID and Secret Key (Sandbox or Production).
+2. In **Developers → Webhooks**:
+   - Add Webhook URL: `https://api.yourdomain.com/api/cashfree-webhook` (or Render / Vercel URL).
+   - Active Events: Select `PAYMENT_SUCCESS_WEBHOOK`, `ORDER_PAID`.
+3. Cash on Delivery is completely disabled; all transactions process through Cashfree UPI, dynamic QR, and Cards.
 
 ---
 
@@ -177,5 +176,5 @@ In **Cloudflare Dashboard → Security**:
 - [x] **Security (Cloudflare + Headers)**: Direct requests to `/.env` or `/*.sql` return 403/404.
 - [x] **Privacy**: Student A cannot view Student B's orders or personal details.
 - [x] **Images (Cloudinary)**: Product images delivered via optimized cloud CDN.
-- [x] **Payments (Razorpay)**: Order created on server, signature verified via HMAC-SHA256.
+- [x] **Payments (Cashfree)**: Order created on server, Cashfree drop-in modal checkout loaded, payment verified.
 - [x] **Code (GitHub)**: GitHub Actions CI workflow validates linting and builds on every push.

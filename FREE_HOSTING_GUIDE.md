@@ -10,13 +10,13 @@ This project is architected with a **clean separation between frontend and backe
 cu-store/
 ├── src/                  # 🌐 Frontend React 19 + Vite + Tailwind SPA
 ├── server/               # ⚡ Dedicated Node.js / Express Standalone Backend API
-│   ├── server.js         # API Server (Razorpay Order creation & Signature verification)
+│   ├── server.js         # API Server (Cashfree Order creation & Signature verification)
 │   ├── package.json      # Dedicated backend dependencies
 │   ├── .env.example      # Backend environment template
 │   └── README.md         # Backend deployment instructions
 ├── api/                  # ☁️ Vercel Serverless Functions (Optional 1-click fullstack)
-│   ├── create-razorpay-order.js
-│   ├── verify-payment.js
+│   ├── create-cashfree-order.js
+│   ├── verify-cashfree-payment.js
 │   └── health.js
 ├── vercel.json           # SPA rewrites & serverless routing config
 └── package.json          # Root frontend scripts & full preview commands
@@ -39,8 +39,9 @@ cu-store/
    - **Start Command**: `node server.js`
    - **Instance Type**: **Free**
 5. Add the **Environment Variables**:
-   - `RAZORPAY_KEY_ID`: `rzp_test_1DP5mmOlF5G5ag` (or your live key)
-   - `RAZORPAY_KEY_SECRET`: `your_razorpay_secret`
+   - `CASHFREE_APP_ID`: `your_cashfree_app_id` (from Cashfree Merchant Dashboard)
+   - `CASHFREE_SECRET_KEY`: `your_cashfree_secret_key`
+   - `CASHFREE_MODE`: `sandbox` (or `production`)
    - `SUPABASE_URL`: `https://vkglavafvpamjuatpbpo.supabase.co`
    - `SUPABASE_ANON_KEY`: `your_supabase_anon_key`
    - `FRONTEND_URL`: `*` (or your Vercel URL)
@@ -49,9 +50,9 @@ cu-store/
 
 ---
 
-### Step 2: Deploy Frontend for Free on [Vercel](https://vercel.com)
+### Step 2: Deploy Frontend on [Vercel](https://vercel.com)
 
-1. Sign up for a free account at [vercel.com](https://vercel.com).
+1. Sign up / Log in to [vercel.com](https://vercel.com).
 2. Click **Add New** → **Project** and import your repository.
 3. Keep default settings:
    - **Framework Preset**: `Vite`
@@ -62,7 +63,7 @@ cu-store/
    - `VITE_API_URL`: `https://cu-store-backend.onrender.com` (Your Render backend URL from Step 1)
    - `VITE_SUPABASE_URL`: `https://vkglavafvpamjuatpbpo.supabase.co`
    - `VITE_SUPABASE_ANON_KEY`: `your_supabase_anon_key`
-   - `VITE_RAZORPAY_KEY_ID`: `rzp_test_1DP5mmOlF5G5ag`
+   - `VITE_CASHFREE_APP_ID`: `your_cashfree_app_id`
 5. Click **Deploy**. Your frontend is now live with an official free `.vercel.app` domain!
 
 ---
@@ -77,8 +78,9 @@ If you prefer hosting frontend and backend together on a single free provider:
 3. Add environment variables:
    - `VITE_SUPABASE_URL`: `https://vkglavafvpamjuatpbpo.supabase.co`
    - `VITE_SUPABASE_ANON_KEY`: `your_anon_key`
-   - `VITE_RAZORPAY_KEY_ID`: `rzp_test_1DP5mmOlF5G5ag`
-   - `RAZORPAY_KEY_SECRET`: `your_secret`
+   - `VITE_CASHFREE_APP_ID`: `your_cashfree_app_id`
+   - `CASHFREE_SECRET_KEY`: `your_cashfree_secret`
+   - `CASHFREE_MODE`: `sandbox`
 4. No separate backend configuration required!
 
 ---
@@ -104,4 +106,4 @@ If you prefer hosting frontend and backend together on a single free provider:
 The frontend includes built-in graceful fallback:
 - If the backend is running, orders and signatures are verified through the backend.
 - If the backend is offline or not yet deployed, the frontend seamlessly falls back to client gateway preview mode.
-- **Result:** You and your team can always demo, preview, and test the full store flow (adding items, Super Express +₹10 delivery, online Razorpay checkout, confetti celebration, live Supabase sync) with zero downtime!
+- **Result:** You and your team can always demo, preview, and test the full store flow (adding items, Super Express +₹10 delivery, online Cashfree checkout, confetti celebration, live Supabase sync) with zero downtime!

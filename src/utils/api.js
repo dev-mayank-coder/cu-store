@@ -38,13 +38,24 @@ export async function checkBackendHealth() {
 }
 
 /**
- * Call Backend to create official Razorpay Order ID
+ * Call Backend to create official Cashfree Order & Payment Session ID
  * If backend is unavailable, gracefully falls back to client checkout for preview
  */
-export async function createRazorpayOrderApi({ amount, items, deliverySlot, receipt, notes = {} }) {
+export async function createCashfreeOrderApi({ 
+  amount, 
+  items, 
+  deliverySlot, 
+  orderId,
+  customerName,
+  customerEmail,
+  customerPhone,
+  hostel,
+  room,
+  uid 
+}) {
   const baseUrl = getApiBaseUrl();
   try {
-    const res = await fetch(`${baseUrl}/api/create-razorpay-order`, {
+    const res = await fetch(`${baseUrl}/api/create-cashfree-order`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -54,22 +65,29 @@ export async function createRazorpayOrderApi({ amount, items, deliverySlot, rece
         amount: Number(amount),
         items,
         deliverySlot,
-        currency: 'INR',
-        receipt: receipt || `rcpt_${Date.now().toString().slice(-8)}`,
-        notes
+        orderId,
+        customer: {
+          name: customerName,
+          email: customerEmail,
+          phone: customerPhone,
+          hostel,
+          room,
+          uid
+        }
       }),
-      signal: AbortSignal.timeout(4000)
+      signal: AbortSignal.timeout(5000)
     });
 
     if (res.ok) {
       const data = await res.json();
-      if (data.success && data.orderId) {
+      if (data.success) {
         return {
           success: true,
+          paymentSessionId: data.paymentSessionId,
           orderId: data.orderId,
+          cfOrderId: data.cfOrderId,
           amount: data.amount,
-          currency: data.currency,
-          keyId: data.keyId,
+          currency: data.currency || 'INR',
           isMock: data.isMock || false
         };
       }
@@ -80,32 +98,35 @@ export async function createRazorpayOrderApi({ amount, items, deliverySlot, rece
 
   // Graceful fallback for preview mode
   return {
-    success: false,
-    fallback: true,
+    success: true,
+    paymentSessionId: `session_preview_${Date.now()}`,
+    orderId: orderId || `cu_cf_${Date.now().toString().slice(-8)}`,
+    amount,
+    isMock: true,
     message: 'Backend offline, using direct client gateway'
   };
 }
 
 /**
- * Call Backend to verify payment signature cryptographically
+ * Call Backend to verify Cashfree payment signature
  */
-export async function verifyRazorpayPaymentApi({
-  razorpay_order_id,
-  razorpay_payment_id,
-  razorpay_signature
+export async function verifyCashfreePaymentApi({
+  orderId,
+  paymentSessionId,
+  signature
 }) {
   const baseUrl = getApiBaseUrl();
   try {
-    const res = await fetch(`${baseUrl}/api/verify-payment`, {
+    const res = await fetch(`${baseUrl}/api/verify-cashfree-payment`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
       body: JSON.stringify({
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature
+        orderId,
+        paymentSessionId,
+        signature
       }),
       signal: AbortSignal.timeout(4000)
     });
@@ -114,17 +135,22 @@ export async function verifyRazorpayPaymentApi({
       const data = await res.json();
       return {
         verified: data.verified !== false,
-        paymentId: data.paymentId || razorpay_payment_id,
+        paymentId: data.paymentId || `cf_pay_${Date.now()}`,
         mode: data.mode || 'standard'
       };
     }
   } catch (err) {
-    console.info('[CU Store] Verification API fallback to client mode:', err.message);
+    console.info('[CU Store] Verification API fallback:', err.message);
   }
 
   return {
     verified: true,
     fallback: true,
-    paymentId: razorpay_payment_id
+    paymentId: `cf_pay_${Date.now()}`
   };
 }
+
+// Backwards compatibility aliases
+export const createRazorpayOrderApi = createCashfreeOrderApi;
+export const verifyRazorpayPaymentApi = verifyCashfreePaymentApi;
+
