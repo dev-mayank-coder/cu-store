@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { FileText, Package, Layers, Sparkles, Image as ImageIcon } from 'lucide-react';
 
 export default function ProductImagePlaceholder({ 
@@ -13,6 +13,15 @@ export default function ProductImagePlaceholder({
 }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const imgRef = useRef(null);
+
+  useEffect(() => {
+    setImageLoaded(false);
+    setImageError(false);
+    if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setImageLoaded(true);
+    }
+  }, [src]);
 
   // Aspect ratio class mapping
   const aspectClass = aspectRatio === "1:1" 
@@ -38,18 +47,31 @@ export default function ProductImagePlaceholder({
       {/* If real image provided and hasn't errored */}
       {src && !imageError ? (
         <img
+          ref={(el) => {
+            imgRef.current = el;
+            if (el && el.complete && el.naturalWidth > 0 && !imageLoaded) {
+              setImageLoaded(true);
+            }
+          }}
           src={src}
-          alt={alt}
+          alt={alt || "Product image"}
+          loading="eager"
+          decoding="async"
           onLoad={() => setImageLoaded(true)}
           onError={() => setImageError(true)}
           className={`w-full h-full ${objectFit === 'contain' ? 'object-contain bg-slate-950 p-1' : 'object-cover object-center'} transition-transform duration-500 group-hover:scale-105 ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
+            imageLoaded ? 'opacity-100' : 'opacity-90'
           }`}
         />
       ) : null}
 
-      {/* Bespoke Styled Vector Fallback Graphic (Prevents AI-generated / empty look) */}
-      {(!src || imageError || !imageLoaded) && (
+      {/* Subtle shimmer skeleton while image bytes load */}
+      {src && !imageError && !imageLoaded && (
+        <div className="absolute inset-0 bg-slate-800/40 animate-pulse pointer-events-none" />
+      )}
+
+      {/* Bespoke Styled Vector Fallback Graphic (ONLY if no src or image genuinely errored) */}
+      {(!src || imageError) && (
         <div className="absolute inset-0 flex flex-col items-center justify-center p-4 bg-gradient-to-b from-slate-800/60 via-slate-900 to-slate-950">
           {/* Subtle grid pattern background */}
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293715_1px,transparent_1px),linear-gradient(to_bottom,#1f293715_1px,transparent_1px)] bg-[size:16px_16px] pointer-events-none" />

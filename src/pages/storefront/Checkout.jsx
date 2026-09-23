@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { 
-  ShieldCheck, Truck, ArrowLeft, Loader2, CreditCard, QrCode, Smartphone 
+  ShieldCheck, Truck, ArrowLeft, Loader2, CreditCard, QrCode, Smartphone, AlertCircle 
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { CU_HOSTELS } from '../../utils/constants';
-import { openCashfreeCheckout } from '../../utils/cashfree';
+import { CU_HOSTELS, HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
+import { openRazorpayCheckout } from '../../utils/razorpay';
 import confetti from 'canvas-confetti';
 
 const DELIVERY_SLOTS = [
@@ -35,11 +35,14 @@ export default function Checkout() {
     deliveryInfo, 
     setDeliveryInfo, 
     getSubtotal, 
-    placeOrder
+    placeOrder,
+    storeSettings
   } = useCart();
   const navigate = useNavigate();
 
+  const isStoreOpen = storeSettings?.isOpen !== false;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
   // Ensure default slot is regular delivery if not selected or legacy slot
   const currentSlotId = (deliveryInfo.deliverySlot || '').toLowerCase().includes('super') || (deliveryInfo.deliverySlot || '').toLowerCase().includes('express') 
@@ -77,8 +80,9 @@ export default function Checkout() {
       return;
     }
 
+    setPaymentError('');
     setIsSubmitting(true);
-    await openCashfreeCheckout({
+    await openRazorpayCheckout({
       amount: total,
       items: cart.map(item => ({ id: item.id, quantity: item.quantity, price: item.price })),
       deliverySlot: deliveryInfo.deliverySlot,
@@ -88,6 +92,7 @@ export default function Checkout() {
       room: deliveryInfo.roomNumber,
       uid: deliveryInfo.uid,
       onSuccess: (paymentDetails) => {
+        setPaymentError('');
         setIsSubmitting(false);
         try {
           confetti({
@@ -102,7 +107,8 @@ export default function Checkout() {
       },
       onFailure: (error) => {
         setIsSubmitting(false);
-        console.error("Cashfree Payment Error:", error);
+        setPaymentError(error?.message || 'Payment failed or declined. Please try again.');
+        console.error("Razorpay Payment Error:", error);
       },
       onDismiss: () => {
         setIsSubmitting(false);
@@ -128,6 +134,22 @@ export default function Checkout() {
           Fast campus delivery straight to your hostel floor at Chandigarh University
         </p>
       </div>
+
+      {paymentError && (
+        <div className="mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{paymentError}</span>
+          </div>
+          <button 
+            type="button" 
+            onClick={() => setPaymentError('')} 
+            className="text-rose-400 hover:text-white font-bold text-xs cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleFormSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 pb-12">
         
@@ -305,15 +327,15 @@ export default function Checkout() {
 
             <div className="p-4 sm:p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 shadow-lg shadow-emerald-500/5 ring-1 ring-emerald-500/20 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs sm:text-sm font-black text-white">Instant Online Payment (Cashfree)</span>
+                 <div className="flex items-center gap-2">
+                  <span className="text-xs sm:text-sm font-black text-white">Instant Online Payment (Razorpay)</span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">Official Gateway</span>
                 </div>
                 <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
               </div>
 
               <p className="text-xs text-slate-300 leading-relaxed">
-                Pay securely using any UPI app (Google Pay, PhonePe, Paytm), dynamic QR Code, Debit/Credit Card, or Net Banking via Cashfree Payments.
+                Pay securely using any UPI app (Google Pay, PhonePe, Paytm), dynamic QR Code, Debit/Credit Card, or Net Banking via Razorpay.
               </p>
 
               <div className="pt-2 border-t border-emerald-500/20 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
@@ -372,21 +394,56 @@ export default function Checkout() {
               </div>
             </div>
 
+            {/* Store Paused Banner if Disabled by Admin */}
+            {!isStoreOpen && (
+              <div className="p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs space-y-2.5">
+                <div className="flex items-center gap-1.5 font-bold text-amber-300">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Store Currently Paused</span>
+                </div>
+                <p className="text-xs leading-relaxed text-amber-100">
+                  {storeSettings?.announcementBanner || "Store order intake is currently paused by campus administration. Please try again shortly."}
+                </p>
+                <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-amber-500/20">
+                  <a
+                    href={WHATSAPP_COMMUNITY_LINK}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition-all"
+                  >
+                    <span>Join WhatsApp Community</span>
+                  </a>
+                  <a
+                    href={`tel:${HELPLINE_NUMBERS[0].phone}`}
+                    className="text-[11px] font-mono text-slate-300 hover:text-white"
+                  >
+                    Helpline: {HELPLINE_NUMBERS[0].phone}
+                  </a>
+                </div>
+              </div>
+            )}
+
             {/* Place Order CTA Button */}
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm shadow-xl shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={isSubmitting || !isStoreOpen}
+              className={`w-full py-4 rounded-2xl font-black text-sm shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 min-h-[52px] ${
+                isStoreOpen 
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-80'
+              }`}
             >
-              {isSubmitting ? (
+              {!isStoreOpen ? (
+                <span>Store Currently Paused (Orders Closed)</span>
+              ) : isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin text-slate-950" />
-                  <span>Opening Cashfree Gateway...</span>
+                  <span>Opening Razorpay Gateway...</span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="w-5 h-5 text-slate-950" />
-                  <span>Proceed to Pay ₹{total} via Cashfree</span>
+                  <span>Proceed to Pay ₹{total} via Razorpay</span>
                 </>
               )}
             </button>

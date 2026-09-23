@@ -7,8 +7,8 @@ export const INITIAL_PRODUCTS = [
     name: "Practical File",
     category: "practical-files",
     department: "All Departments",
-    price: 149,
-    originalPrice: 199,
+    price: 40,
+    originalPrice: 60,
     rating: 4.9,
     reviewsCount: 428,
     stock: 85,
@@ -32,8 +32,8 @@ export const INITIAL_PRODUCTS = [
     category: "a4-paper",
     sheetCount: 12,
     department: "All Departments",
-    price: 12,
-    originalPrice: 20,
+    price: 10,
+    originalPrice: 15,
     rating: 4.8,
     reviewsCount: 142,
     stock: 350,
@@ -138,57 +138,5 @@ export const INITIAL_PRODUCTS = [
   }
 ];
 
-export const INITIAL_ORDERS = [
-  {
-    id: "CU-3-00001",
-    date: "Today, 01:25 AM",
-    createdAt: "2026-09-20T01:25:00.000Z",
-    customer: {
-      name: "Mayank Sharma",
-      uid: "21BCS10452",
-      phone: "+91 91234 56789",
-      hostel: "NC 3",
-      room: "404",
-      notes: "Please call on arrival, room door is open"
-    },
-    items: [
-      { id: "cu-file-hardbound-gold", name: "Practical File", quantity: 2, price: 149, image: "/assets/products/practical-file.png", aspectRatio: "3:4" },
-      { id: "cu-paper-100", name: "Blank A4 Sheets (100 Sheets)", quantity: 1, price: 80, aspectRatio: "4:3" }
-    ],
-    subtotal: 378,
-    deliveryFee: 0,
-    totalAmount: 378,
-    deliverySlot: "⚡ Super Express (Delivered in 30-40 mins)",
-    status: "paid",
-    paymentMethod: "UPI (Google Pay)",
-    paymentStatus: "Paid",
-    paymentId: "UPI-TXN-98421",
-    assignedRunner: "Ankit (NC Runner)"
-  },
-  {
-    id: "CU-C-00002",
-    date: "Yesterday, 08:30 PM",
-    createdAt: "2026-09-19T20:00:00.000Z",
-    deliveredAt: "2026-09-19T20:31:24.000Z",
-    customer: {
-      name: "Mayank Sharma",
-      uid: "21BCS10452",
-      phone: "+91 91234 56789",
-      hostel: "Zakir C",
-      room: "312",
-      notes: "Leave with room 312 guard"
-    },
-    items: [
-      { id: "cu-paper-500", name: "Blank A4 Sheets (500 Sheets - Full Ream)", quantity: 1, price: 329, aspectRatio: "4:3" }
-    ],
-    subtotal: 329,
-    deliveryFee: 0,
-    totalAmount: 329,
-    deliverySlot: "🌙 Evening Hostel Round",
-    status: "delivered",
-    paymentMethod: "Cashfree (UPI / Online)",
-    paymentStatus: "Paid",
-    paymentId: "CF-PAY-7102",
-    assignedRunner: "Himanshu (Zakir Runner)"
-  }
-];
+export const INITIAL_ORDERS = [];
+

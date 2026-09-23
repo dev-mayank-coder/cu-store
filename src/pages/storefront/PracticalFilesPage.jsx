@@ -3,7 +3,6 @@ import {
   Sparkles, ShieldCheck, Check, ShoppingBag, 
   Clock, Award, CheckCircle2
 } from 'lucide-react';
-import PageNavButtons from '../../components/common/PageNavButtons';
 import ProductImagePlaceholder from '../../components/cards/ProductImagePlaceholder';
 import { useCart } from '../../context/CartContext';
 import { useProducts } from '../../context/ProductContext';
@@ -13,12 +12,12 @@ export default function PracticalFilesPage() {
   const { addToCart } = useCart();
   const { products } = useProducts();
 
-  // Find base practical file product (supports live superuser price modification)
+  // Find base practical file product from catalog
   const baseProduct = products.find(p => p.id === 'cu-file-hardbound-gold' || p.category === 'practical-files') || {
-    id: "cu-file-practical",
+    id: "cu-file-hardbound-gold",
     name: "Practical File",
-    price: 149,
-    originalPrice: 199
+    price: 40,
+    originalPrice: 60
   };
 
   const [quantity, setQuantity] = useState(1);
@@ -29,7 +28,7 @@ export default function PracticalFilesPage() {
 
   const handleAddToCart = () => {
     const item = {
-      id: baseProduct.id || 'cu-file-practical',
+      id: baseProduct.id || 'cu-file-hardbound-gold',
       name: "Practical File",
       price: currentPrice,
       originalPrice: originalPrice,
@@ -48,10 +47,7 @@ export default function PracticalFilesPage() {
   return (
     <div className="pt-4 sm:pt-12 pb-32 sm:pb-28 space-y-6 sm:space-y-12">
       
-      {/* 1. Connected Nav Buttons */}
-      <PageNavButtons />
-
-      {/* 2. Top Header - Responsive Spacing */}
+      {/* Top Header - Responsive Spacing */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-2.5 sm:space-y-5">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] sm:text-sm font-black shadow-glow-emerald tracking-wide">
           <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -248,7 +244,7 @@ export default function PracticalFilesPage() {
           </div>
           <div>
             <p className="font-bold text-white">Instant Online Payment</p>
-            <p className="text-slate-400 text-[11px] sm:text-xs">Cashfree UPI, QR & Cards</p>
+            <p className="text-slate-400 text-[11px] sm:text-xs">Razorpay UPI, QR & Cards</p>
           </div>
         </div>
       </div>

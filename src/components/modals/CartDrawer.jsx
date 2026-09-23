@@ -5,7 +5,7 @@ import {
   Truck, Sparkles, MapPin, AlertCircle 
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { CU_HOSTELS } from '../../utils/constants';
+import { CU_HOSTELS, HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 import ProductImagePlaceholder from '../cards/ProductImagePlaceholder';
 
 export default function CartDrawer() {
@@ -21,7 +21,8 @@ export default function CartDrawer() {
     getTotal,
     deliveryInfo,
     setDeliveryInfo,
-    getHostelBlockCode
+    getHostelBlockCode,
+    storeSettings
   } = useCart();
 
   const navigate = useNavigate();
@@ -29,12 +30,17 @@ export default function CartDrawer() {
 
   if (!isCartOpen) return null;
 
+  const isStoreOpen = storeSettings?.isOpen !== false;
   const subtotal = getSubtotal();
   const savings = getSavings();
   const deliveryFee = getDeliveryFee();
   const total = getTotal();
 
   const handleCheckout = () => {
+    if (!isStoreOpen) {
+      setValidationError("Store is currently paused by campus administration. Orders will resume shortly.");
+      return;
+    }
     if (!deliveryInfo.hostel || !deliveryInfo.hostel.trim()) {
       setValidationError("Please select your hostel block (Required *)");
       return;
@@ -290,14 +296,48 @@ export default function CartDrawer() {
                 </div>
               </div>
 
+              {/* Store Closed Banner */}
+              {!isStoreOpen && (
+                <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs space-y-2">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-300">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>Orders Temporarily Paused</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-amber-100">
+                    {storeSettings?.announcementBanner || "Store intake is currently paused by campus administration."}
+                  </p>
+                  <div className="pt-1 flex items-center justify-between gap-2 border-t border-amber-500/20">
+                    <a
+                      href={WHATSAPP_COMMUNITY_LINK}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 underline"
+                    >
+                      Join WhatsApp Community
+                    </a>
+                    <a
+                      href={`tel:${HELPLINE_NUMBERS[0].phone}`}
+                      className="text-[11px] text-slate-400 hover:text-white font-mono"
+                    >
+                      Call: {HELPLINE_NUMBERS[0].phone}
+                    </a>
+                  </div>
+                </div>
+              )}
+
               {/* Proceed to Checkout CTA */}
               <button
                 type="button"
                 onClick={handleCheckout}
-                className="w-full py-3.5 sm:py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[46px]"
+                disabled={!isStoreOpen}
+                className={`w-full py-3.5 sm:py-4 rounded-xl font-black text-xs sm:text-sm shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 min-h-[46px] ${
+                  isStoreOpen 
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25 cursor-pointer' 
+                    : 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-90'
+                }`}
               >
-                <span>Proceed to Hostel Checkout</span>
-                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                <span>{isStoreOpen ? 'Proceed to Hostel Checkout' : 'Store Closed (Orders Paused)'}</span>
+                {isStoreOpen && <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
               </button>
             </div>
           )}

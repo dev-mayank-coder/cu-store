@@ -14,12 +14,10 @@ services:
         value: 5000
       - key: NODE_ENV
         value: production
-      - key: CASHFREE_APP_ID
+      - key: RAZORPAY_KEY_ID
         sync: false
-      - key: CASHFREE_SECRET_KEY
+      - key: RAZORPAY_KEY_SECRET
         sync: false
-      - key: CASHFREE_MODE
-        value: sandbox
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY

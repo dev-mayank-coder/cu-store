@@ -9,7 +9,6 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useProducts } from '../../context/ProductContext';
 import { maskPhone } from '../../utils/security';
-import PageNavButtons from '../../components/common/PageNavButtons';
 
 const isSuperExpressOrder = (order) => {
   if (!order) return false;
@@ -73,7 +72,6 @@ export default function Orders() {
     if (!trackInput.trim()) return;
     const cleanInput = trackInput.trim();
     const cleanId = cleanInput.toUpperCase();
-    const cleanDigits = cleanInput.replace(/\D/g, '').slice(-10);
 
     // 1. Try in-memory match
     const foundById = orders.filter(o => (o.id || '').toUpperCase() === cleanId);
@@ -99,47 +97,56 @@ export default function Orders() {
     setTrackMessage({ type: 'error', text: `No orders found for "${cleanInput}". Please check your Order ID (e.g. CU-NC-00001) or 10-digit WhatsApp number.` });
   };
 
-  const isStaff = currentUser?.role === 'manager' || currentUser?.role === 'admin';
-  const [staffViewAll, setStaffViewAll] = useState(false);
-
   // STRICT PRIVACY ISOLATION: Normal students ONLY see their own orders
-  const myOrders = orders.filter(order => {
-    // Staff fulfillment mode: only show all orders if explicitly toggled on
-    if (isStaff && staffViewAll) return true;
-
-    // 1. Matched by device order history (placed on this phone/browser)
-    if (myOrderIds && myOrderIds.includes(order.id)) return true;
-
-    // 2. Matched by recent checkout success param
+  const myOrdersRaw = orders.filter(order => {
+    // 1. Matched by recent checkout success param
     if (successOrderId && order.id === successOrderId) return true;
 
-    // 3. Matched by verified student UID (strictly >= 5 chars, never blank)
     const studentUid = (currentUser?.uid || deliveryInfo?.uid || '').trim().toLowerCase();
     const orderUid = (order.customer?.uid || '').trim().toLowerCase();
-    if (studentUid && orderUid && studentUid.length >= 5 && studentUid === orderUid) return true;
-
-    // 4. Matched by 10-digit WhatsApp number (strictly last 10 digits, never placeholder)
     const studentPhone = (currentUser?.phone || deliveryInfo?.whatsapp || '').replace(/\D/g, '').slice(-10);
     const orderPhone = (order.customer?.phone || '').replace(/\D/g, '').slice(-10);
+
+    // Guard: Never display orders belonging to a different phone number
+    if (studentPhone.length === 10 && orderPhone.length >= 8 && studentPhone !== orderPhone) {
+      return false;
+    }
+
+    // 2. Matched by verified student UID (strictly >= 5 chars, never blank)
+    if (studentUid && orderUid && studentUid.length >= 5 && studentUid === orderUid) return true;
+
+    // 3. Matched by 10-digit WhatsApp number (strictly last 10 digits)
     if (studentPhone && orderPhone && studentPhone.length === 10 && orderPhone.length === 10 && studentPhone === orderPhone) return true;
+
+    // 4. Matched by device order history (placed on this phone/browser)
+    if (myOrderIds && myOrderIds.includes(order.id)) return true;
 
     return false;
   });
 
+  // Deduplicate orders by ID and sort newest first
+  const seenIds = new Set();
+  const myOrders = [];
+  for (const o of myOrdersRaw) {
+    const idKey = String(o.id || '').toUpperCase().trim();
+    if (idKey && !seenIds.has(idKey)) {
+      seenIds.add(idKey);
+      myOrders.push(o);
+    }
+  }
+  myOrders.sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0));
+
   const filteredOrders = myOrders.filter(order => {
-    if (filterTab === 'paid') return order.status === 'paid';
+    if (filterTab === 'paid') return order.status !== 'delivered';
     if (filterTab === 'delivered') return order.status === 'delivered';
     return true;
   });
 
-  const paidCount = myOrders.filter(o => o.status === 'paid').length;
+  const paidCount = myOrders.filter(o => o.status !== 'delivered').length;
   const deliveredCount = myOrders.filter(o => o.status === 'delivered').length;
 
   return (
     <div className="space-y-6 pb-24">
-      {/* 1. Connected Top Nav Buttons */}
-      <PageNavButtons />
-
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         
         {/* Floating Toast Notification */}
@@ -150,7 +157,7 @@ export default function Orders() {
           </div>
         )}
 
-        {/* 2. Success Banner for Newly Placed Orders */}
+        {/* Success Banner for Newly Placed Orders */}
         {successOrderId && (
           <div className="p-6 rounded-3xl bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-slate-900 border border-emerald-500/40 shadow-glow-emerald animate-in fade-in">
             <div className="flex items-start gap-4">
@@ -173,46 +180,16 @@ export default function Orders() {
           </div>
         )}
 
-        {/* Staff Privileged Notice if in staff mode */}
-        {isStaff && (
-          <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-purple-300">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
-              <span>
-                <strong>Staff Logistics Mode ({currentUser?.role?.toUpperCase()}):</strong>{' '}
-                {staffViewAll ? 'Showing all campus orders for fulfillment.' : 'Showing only your personal device orders.'}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setStaffViewAll(!staffViewAll)}
-                className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-bold text-[11px] transition-colors cursor-pointer border border-purple-500/40"
-              >
-                {staffViewAll ? 'Switch to My Orders Only' : 'Show All Campus Orders'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* 3. Section Header & Quick Test Button */}
+        {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-800 pb-3 sm:pb-4">
           <div>
             <div className="flex items-center gap-2 sm:gap-2.5">
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                 My Orders
               </h1>
-              {isSupabaseConnected && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Supabase Live DB</span>
-                </span>
-              )}
             </div>
             <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-              {isStaff 
-                ? 'Central campus orders queue for Chandigarh University hostels' 
-                : 'Your private order history for Chandigarh University hostels'}
+              Your private order history for Chandigarh University hostels
             </p>
           </div>
 
@@ -315,7 +292,6 @@ export default function Orders() {
           ) : (
             filteredOrders.map(order => {
               const isDelivered = order.status === 'delivered';
-              const isPaid = !isDelivered; // Simplified: either Paid or Delivered
               const isSuper = isSuperExpressOrder(order);
 
               return (
@@ -389,7 +365,10 @@ export default function Orders() {
                     </div>
 
                     <div className="text-left sm:text-right">
-                      <p className="text-lg font-black text-white">₹{order.totalAmount}</p>
+                      <p className="text-lg font-black text-white">
+                        ₹{Number(order.totalAmount != null ? order.totalAmount : (order.total_amount != null ? order.total_amount : 0)) || 
+                          (order.items?.reduce((s, it) => s + (Number(it.price || 0) * (Number(it.quantity) || 1)), 0) + (Number(order.deliveryFee || order.delivery_fee) || 0)) || 0}
+                      </p>
                       <p className="text-xs text-emerald-400 font-semibold">{order.paymentMethod} • Paid</p>
                       {isSuper && (
                         <p className="text-[11px] text-amber-400/90 font-medium">Includes ₹10 Express Fee</p>
@@ -467,7 +446,7 @@ export default function Orders() {
                             Campus Delivery Partner
                           </span>
                           <p className="font-bold text-white">
-                            {order.assignedRunner || ((order.customer?.hostel || '').toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Ankit (NC Runner)")}
+                            {order.assignedRunner || ((order.customer?.hostel || '').toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)")}
                           </p>
                         </div>
                         <div>
@@ -490,10 +469,12 @@ export default function Orders() {
                       <div className="mt-2">
                         {(() => {
                           const isZakir = (order.customer?.hostel || '').toLowerCase().includes('zakir');
-                          const runnerFirstName = (order.assignedRunner || '').toLowerCase().includes('himanshu') || isZakir ? 'Himanshu' : 'Ankit';
+                          const isHimanshu = (order.assignedRunner || '').toLowerCase().includes('himanshu') || isZakir;
+                          const runnerFirstName = isHimanshu ? 'Himanshu' : 'Vinay';
+                          const runnerPhone = isHimanshu ? '0000000003' : '0000000002';
                           return (
                             <a
-                              href={`https://wa.me/919123456789?text=Hi%20${runnerFirstName},%20inquiring%20about%20my%20Chandigarh%20University%20order%20${order.id}`}
+                              href={`https://wa.me/91${runnerPhone}?text=Hi%20${runnerFirstName},%20inquiring%20about%20my%20Chandigarh%20University%20order%20${order.id}`}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all min-h-[38px] active:scale-95"
