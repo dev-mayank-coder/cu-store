@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   isSupabaseConfigured,
-  fetchOrdersFromSupabase,
   fetchMyOrdersFromSupabase,
   fetchUserOrdersFromSupabase,
   fetchProductsFromSupabase,
@@ -15,6 +14,7 @@ import {
   getSupabase
 } from '../utils/supabase';
 import { INITIAL_PRODUCTS } from '../data/mockProducts';
+import { useProducts } from './ProductContext';
 
 const CartContext = createContext(null);
 
@@ -88,14 +88,14 @@ export const getNextOrderSequence = () => {
           }
         } catch { /* ignore */ }
       }
-      if (currentSeq <= 0) currentSeq = 2; // Follows INITIAL_ORDERS (00001, 00002)
+      if (currentSeq <= 0) currentSeq = 0;
     }
 
     const nextSeq = currentSeq + 1;
     localStorage.setItem('cu_order_sequence', String(nextSeq));
     return nextSeq;
   } catch {
-    return 3;
+    return 1;
   }
 };
 
@@ -135,6 +135,8 @@ export const isA4Paper = (item) => {
 };
 
 export function CartProvider({ children }) {
+  const { products } = useProducts();
+
   const [cart, setCart] = useState(() => {
     const saved = localStorage.getItem('cu_cart');
     if (saved) {
@@ -143,17 +145,66 @@ export function CartProvider({ children }) {
     return [];
   });
 
+  // Always keep cart item prices synchronized with the live product catalog
+  useEffect(() => {
+    if (!products || products.length === 0) return;
+
+    setCart(prevCart => {
+      let changed = false;
+      const updated = prevCart.map(item => {
+        const matching = products.find(p => p.id === item.id || (item.id === 'cu-file-practical' && p.id === 'cu-file-hardbound-gold'));
+        if (matching) {
+          const curPrice = Number(matching.price);
+          const curOrig = matching.originalPrice !== undefined ? Number(matching.originalPrice) : curPrice;
+          if (item.price !== curPrice || item.originalPrice !== curOrig || item.id !== matching.id) {
+            changed = true;
+            return {
+              ...item,
+              id: matching.id,
+              name: matching.name || item.name,
+              price: curPrice,
+              originalPrice: curOrig,
+              image: matching.image || item.image
+            };
+          }
+        }
+        return item;
+      });
+      if (changed) {
+        try { localStorage.setItem('cu_cart', JSON.stringify(updated)); } catch { /* ignore */ }
+        return updated;
+      }
+      return prevCart;
+    });
+  }, [products]);
+
   const [orders, setOrders] = useState(() => {
     const saved = localStorage.getItem('cu_orders_v5');
     if (saved) {
       try { 
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          return parsed;
+          return parsed.map(normalizeOrderFromDb).filter(Boolean);
         }
       } catch { /* ignore */ }
     }
     return [];
+  });
+
+  // Storefront Announcements & Live Settings (Synced with Admin & Backend)
+  const [storeSettings, setStoreSettings] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cu_store_settings');
+      if (saved) return JSON.parse(saved);
+    } catch { /* ignore */ }
+    return {
+      isOpen: true,
+      announcementBanner: "⚡ Same-Day Room Drops Across All CU Hostels (Zakir, NC & South Campus) • Order Before 11 PM",
+      standardDeliveryFee: 0,
+      superExpressDeliveryFee: 29,
+      studentDiscountPercent: 10,
+      minOrderFreeDelivery: 149
+    };
   });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -236,7 +287,22 @@ export function CartProvider({ children }) {
       return true;
     }
 
-    // 2. Targeted query directly against database (no full table scan)
+    // 2. Query backend API directly by Order ID
+    try {
+      const baseUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+      const res = await fetch(`${baseUrl}/api/orders/${clean}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.order) {
+          const norm = normalizeOrderFromDb(data.order);
+          registerMyOrderId(norm.id);
+          setOrders(prev => [norm, ...prev.filter(o => o.id !== norm.id)]);
+          return true;
+        }
+      }
+    } catch { /* fallback to database */ }
+
+    // 3. Targeted query directly against database (no full table scan)
     if (isSupabaseConfigured()) {
       try {
         // Targeted query by Order ID
@@ -281,91 +347,77 @@ export function CartProvider({ children }) {
     }
     setIsDbSyncing(true);
     try {
-      // 1. Check user role and identity from secure session & delivery preferences
-      const authUser = (() => {
+      // Students: securely query ONLY their orders from database
+      const savedOrderIds = (() => {
         try {
-          const s = localStorage.getItem('cu_auth_user');
-          return s ? JSON.parse(s) : null;
-        } catch { return null; }
+          const s = localStorage.getItem('cu_my_order_ids');
+          return s ? JSON.parse(s) : [];
+        } catch { return []; }
       })();
-      const isStaff = authUser?.role === 'manager' || authUser?.role === 'admin';
 
-      let remote = null;
-      if (isStaff) {
-        // Staff Console loads all campus orders for queue processing
-        remote = await fetchOrdersFromSupabase();
-      } else {
-        // Normal students: securely query ONLY their orders from database
-        const savedOrderIds = (() => {
-          try {
-            const s = localStorage.getItem('cu_my_order_ids');
-            return s ? JSON.parse(s) : [];
-          } catch { return []; }
-        })();
+      const currentUid = (deliveryInfo?.uid || '').trim();
+      const currentPhone = (deliveryInfo?.whatsapp || '').replace(/\D/g, '').slice(-10);
 
-        const currentUid = (authUser?.uid || deliveryInfo?.uid || '').trim();
-        const currentPhone = (authUser?.phone || deliveryInfo?.whatsapp || '').replace(/\D/g, '').slice(-10);
+      // First attempt: Backend API for server-side verification
+      let userOrders = null;
+      if (currentUid || currentPhone.length === 10) {
+        try {
+          const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+          const queryParams = new URLSearchParams();
+          if (currentUid) queryParams.append('uid', currentUid);
+          if (currentPhone.length === 10) queryParams.append('phone', currentPhone);
+          if (savedOrderIds.length > 0) queryParams.append('orderIds', savedOrderIds.join(','));
 
-        // First attempt: Backend API for server-side verification
-        let userOrders = null;
-        if (currentUid || currentPhone.length === 10) {
-          try {
-            const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
-            const queryParams = new URLSearchParams();
-            if (currentUid) queryParams.append('uid', currentUid);
-            if (currentPhone.length === 10) queryParams.append('phone', currentPhone);
-            if (savedOrderIds.length > 0) queryParams.append('orderIds', savedOrderIds.join(','));
-
-            const res = await fetch(`${baseUrl}/api/orders/my-orders?${queryParams.toString()}`, {
-              signal: AbortSignal.timeout(3500)
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (data.success && Array.isArray(data.orders)) {
-                userOrders = data.orders.map(normalizeOrderFromDb);
-              }
+          const res = await fetch(`${baseUrl}/api/orders/my-orders?${queryParams.toString()}`, {
+            signal: AbortSignal.timeout(3500)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.success && Array.isArray(data.orders)) {
+              userOrders = data.orders.map(normalizeOrderFromDb);
             }
-          } catch {
-            // Backend offline or unreachable, fall through to direct Supabase query
           }
+        } catch {
+          // Backend offline or unreachable, fall through to direct Supabase query
         }
+      }
 
-        // Direct database query fallback
-        if (!userOrders) {
-          userOrders = await fetchUserOrdersFromSupabase({
-            uid: currentUid,
-            phone: currentPhone,
-            orderIds: savedOrderIds
+      // Direct database query fallback
+      if (!userOrders) {
+        userOrders = await fetchUserOrdersFromSupabase({
+          uid: currentUid,
+          phone: currentPhone,
+          orderIds: savedOrderIds
+        });
+      }
+
+      const remote = userOrders || [];
+
+      // Synchronize retrieved order IDs to student device state
+      if (Array.isArray(remote)) {
+        setMyOrderIds(prev => {
+          const remoteIds = new Set(remote.map(r => r.id));
+          const valid = prev.filter(id => remoteIds.has(id));
+          remote.forEach(r => {
+            if (r.id && !valid.includes(r.id)) valid.push(r.id);
           });
-        }
-
-        remote = userOrders || [];
-
-        // Synchronize retrieved order IDs to student device state
-        if (Array.isArray(remote) && remote.length > 0) {
-          setMyOrderIds(prev => {
-            const existing = new Set(prev);
-            const combined = [...prev];
-            remote.forEach(r => {
-              if (r.id && !existing.has(r.id)) {
-                existing.add(r.id);
-                combined.push(r.id);
-              }
-            });
-            return combined;
-          });
-        }
+          return valid;
+        });
       }
 
       if (remote && Array.isArray(remote)) {
         setIsSupabaseConnected(true);
         setOrders(prev => {
           const remoteIds = new Set(remote.map(r => r.id));
-          const inFlight = prev.filter(p => !remoteIds.has(p.id));
+          const inFlight = prev.filter(p => {
+            if (remoteIds.has(p.id)) return false;
+            const createdAtMs = new Date(p.createdAt || p.created_at || 0).getTime();
+            return (Date.now() - createdAtMs) < 120000;
+          });
           return [...inFlight, ...remote];
         });
       } else {
-        setIsSupabaseConnected(Boolean(isStaff));
+        setIsSupabaseConnected(false);
       }
     } catch (err) {
       console.warn("Supabase fetch error, fallback to local:", err);
@@ -375,7 +427,7 @@ export function CartProvider({ children }) {
     }
   }, [deliveryInfo?.uid, deliveryInfo?.whatsapp]);
 
-  // Master Admin Order Purge: deletes all previous orders from state, cache & Supabase
+  // Order Purge: deletes all previous orders from state, cache & Supabase
   const clearAllOrders = async () => {
     setOrders([]);
     try {
@@ -396,10 +448,8 @@ export function CartProvider({ children }) {
     };
 
     window.addEventListener('cu-supabase-config-changed', handleConfigChange);
-    window.addEventListener('cu-auth-user-changed', handleConfigChange);
     return () => {
       window.removeEventListener('cu-supabase-config-changed', handleConfigChange);
-      window.removeEventListener('cu-auth-user-changed', handleConfigChange);
     };
   }, [reloadSupabaseOrders]);
 
@@ -411,19 +461,11 @@ export function CartProvider({ children }) {
     const channel = client
       .channel('cu_orders_realtime_stream')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
-        const authUser = (() => {
-          try {
-            const s = localStorage.getItem('cu_auth_user');
-            return s ? JSON.parse(s) : null;
-          } catch { return null; }
-        })();
-        const isStaff = authUser?.role === 'manager' || authUser?.role === 'admin';
-
         if (payload.eventType === 'INSERT') {
           const newOrder = normalizeOrderFromDb(payload.new);
           if (newOrder) {
-            // Only add to state if viewer is staff OR order belongs to this student
-            if (isStaff || myOrderIds.includes(newOrder.id)) {
+            // Only add to state if order belongs to this student
+            if (myOrderIds.includes(newOrder.id)) {
               setOrders(prev => {
                 if (prev.some(o => o.id === newOrder.id)) return prev;
                 return [newOrder, ...prev];
@@ -468,28 +510,120 @@ export function CartProvider({ children }) {
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
+  // Periodic Live Sync with Backend API (Orders & Storefront Announcements)
+  useEffect(() => {
+    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+
+    const syncWithBackend = async () => {
+      // 1. Sync Storefront Settings & Announcements
+      try {
+        const sRes = await fetch(`${baseUrl}/api/settings`);
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          if (sData.success && sData.settings) {
+            setStoreSettings(prev => {
+              if (JSON.stringify(prev) !== JSON.stringify(sData.settings)) {
+                try { localStorage.setItem('cu_store_settings', JSON.stringify(sData.settings)); } catch { /* ignore */ }
+                return sData.settings;
+              }
+              return prev;
+            });
+          }
+        }
+      } catch { /* ignore */ }
+
+      // 2. Sync Orders with Backend API
+      try {
+        const oRes = await fetch(`${baseUrl}/api/orders`);
+        if (oRes.ok) {
+          const oData = await oRes.json();
+          if (oData.success && Array.isArray(oData.orders)) {
+            const backendOrders = oData.orders.map(normalizeOrderFromDb).filter(Boolean);
+            setOrders(prev => {
+              let changed = false;
+              const backendMap = new Map(backendOrders.map(o => [o.id, o]));
+              
+              // A. Sync updated statuses, runners, timestamps on orders currently in memory
+              const updated = prev.map(o => {
+                const latest = backendMap.get(o.id);
+                if (latest) {
+                  if (latest.status !== o.status || 
+                      latest.deliveredAt !== o.deliveredAt || 
+                      latest.assignedRunner !== o.assignedRunner) {
+                    changed = true;
+                    return { ...o, ...latest };
+                  }
+                }
+                return o;
+              });
+
+              // B. Include any orders belonging to student that are on backend
+              const currentIds = new Set(updated.map(o => o.id));
+              const myIdSet = new Set(myOrderIds || []);
+              const currentUid = (deliveryInfo?.uid || '').trim().toUpperCase();
+              const currentPhone = (deliveryInfo?.whatsapp || '').replace(/\D/g, '').slice(-10);
+
+              backendOrders.forEach(bo => {
+                if (!currentIds.has(bo.id)) {
+                  const boPhone = (bo.customer?.phone || '').replace(/\D/g, '').slice(-10);
+                  const isPhoneMismatch = currentPhone.length === 10 && boPhone.length >= 8 && currentPhone !== boPhone;
+                  if (!isPhoneMismatch) {
+                    const isMyId = myIdSet.has(bo.id);
+                    const isMyUid = currentUid && (bo.customer?.uid || '').toUpperCase() === currentUid;
+                    const isMyPhone = currentPhone.length === 10 && boPhone === currentPhone;
+                    if (isMyId || isMyUid || isMyPhone) {
+                      changed = true;
+                      updated.unshift(bo);
+                      currentIds.add(bo.id);
+                    }
+                  }
+                }
+              });
+
+              if (changed) {
+                try { localStorage.setItem('cu_orders_v5', JSON.stringify(updated)); } catch { /* ignore */ }
+                return updated;
+              }
+              return prev;
+            });
+          }
+        }
+      } catch { /* ignore */ }
+    };
+
+    syncWithBackend();
+    const interval = setInterval(syncWithBackend, 3000);
+    return () => clearInterval(interval);
+  }, [deliveryInfo, myOrderIds]);
+
   const addToCart = (product, selectedOptions = {}, quantity = 1) => {
+    const liveProduct = products?.find(p => p.id === product.id || (product.id === 'cu-file-practical' && p.id === 'cu-file-hardbound-gold')) || product;
+    const currentPrice = Number(liveProduct.price) || Number(product.price) || 40;
+    const currentOrigPrice = liveProduct.originalPrice !== undefined ? Number(liveProduct.originalPrice) : (product.originalPrice !== undefined ? Number(product.originalPrice) : currentPrice);
+
     setCart(prevCart => {
       const optionKey = Object.entries(selectedOptions).sort().map(([k, v]) => `${k}:${v}`).join('|');
-      const cartItemId = `${product.id}-${optionKey}`;
+      const cartItemId = `${liveProduct.id}-${optionKey}`;
 
       const existingIndex = prevCart.findIndex(item => item.cartItemId === cartItemId);
       if (existingIndex > -1) {
         const updated = [...prevCart];
         updated[existingIndex].quantity += quantity;
+        updated[existingIndex].price = currentPrice;
+        updated[existingIndex].originalPrice = currentOrigPrice;
         return updated;
       } else {
         return [
           ...prevCart,
           {
             cartItemId,
-            id: product.id,
-            name: product.name,
-            price: product.price,
-            originalPrice: product.originalPrice,
-            image: product.image,
-            category: product.category,
-            aspectRatio: product.aspectRatio || "4:3",
+            id: liveProduct.id,
+            name: liveProduct.name,
+            price: currentPrice,
+            originalPrice: currentOrigPrice,
+            image: liveProduct.image || product.image,
+            category: liveProduct.category || product.category,
+            aspectRatio: liveProduct.aspectRatio || product.aspectRatio || "4:3",
             selectedOptions,
             quantity
           }
@@ -555,7 +689,8 @@ export function CartProvider({ children }) {
       {
         id: "cu-file-hardbound-gold",
         name: "Practical File",
-        price: 149,
+        price: 40,
+        originalPrice: 60,
         quantity: 1,
         image: "/assets/products/practical-file.png",
         aspectRatio: "3:4"
@@ -564,7 +699,7 @@ export function CartProvider({ children }) {
 
     const isSuperExpress = (deliveryInfo.deliverySlot || '').toLowerCase().includes('super') || (deliveryInfo.deliverySlot || '').toLowerCase().includes('express');
     const slotFee = isSuperExpress ? 10 : 0;
-    const sub = getSubtotal() || 149;
+    const sub = getSubtotal() || 40;
     const orderTotal = sub + slotFee;
 
     const newOrder = {
@@ -589,7 +724,7 @@ export function CartProvider({ children }) {
       paymentMethod: paymentDetails.method || "UPI (Instant)",
       paymentStatus: "Paid",
       paymentId: paymentDetails.paymentId || `UPI-TXN-${Date.now().toString().slice(-5)}`,
-      assignedRunner: hostelName.toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Ankit (NC Runner)"
+      assignedRunner: hostelName.toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)"
     };
 
     setOrders(prev => [newOrder, ...prev]);
@@ -603,19 +738,32 @@ export function CartProvider({ children }) {
       });
     }
 
+    // Also push to shared backend API to sync with cu-admin manager portal
+    try {
+      const apiUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+      fetch(`${apiUrl}/api/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newOrder)
+      }).catch(() => {});
+    } catch { /* ignore */ }
+
     return newOrder;
   };
 
-  // Status updates: strictly 'paid' or 'delivered' with deliveredAt timestamp tracking
+  // Status updates: 'pending', 'processing', 'dispatched', 'delivered'
   const updateOrderStatus = (orderId, newStatus) => {
-    const cleanStatus = newStatus === 'delivered' ? 'delivered' : 'paid';
+    const isDelivered = newStatus === 'delivered';
+    const cleanStatus = isDelivered ? 'delivered' : (newStatus || 'pending');
     const nowIso = new Date().toISOString();
+    const nowTime = `Today, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+
     setOrders(prev => prev.map(order => {
       if (order.id === orderId) {
         return {
           ...order,
           status: cleanStatus,
-          deliveredAt: cleanStatus === 'delivered' ? (order.deliveredAt || nowIso) : null
+          deliveredAt: isDelivered ? (order.deliveredAt || nowTime) : null
         };
       }
       return order;
@@ -623,10 +771,66 @@ export function CartProvider({ children }) {
 
     // Asynchronously update status in Supabase cloud database
     if (isSupabaseConfigured()) {
-      updateOrderStatusInSupabase(orderId, cleanStatus, cleanStatus === 'delivered' ? nowIso : null).catch(err => {
+      updateOrderStatusInSupabase(orderId, cleanStatus, isDelivered ? nowIso : null).catch(err => {
         console.warn("Supabase updateOrderStatus failed:", err);
       });
     }
+
+    // Also update on shared backend API to sync with cu-admin manager portal
+    try {
+      const apiUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+      fetch(`${apiUrl}/api/orders/${orderId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: cleanStatus, deliveredAt: isDelivered ? nowTime : null })
+      }).catch(() => {});
+    } catch { /* ignore */ }
+  };
+
+  // Add manual walk-in / manager-created order
+  const addManualOrder = (orderData = {}) => {
+    const now = new Date();
+    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const hostelName = orderData.hostel || "NC 3";
+    const orderId = orderData.id || generateOrderId(hostelName);
+
+    const manualOrder = {
+      id: orderId,
+      date: `Today, ${timeString}`,
+      createdAt: now.toISOString(),
+      customer: {
+        name: (orderData.studentName || 'CU Student').trim(),
+        uid: (orderData.uid || '').trim(),
+        phone: (orderData.phone || '').trim(),
+        hostel: hostelName,
+        room: (orderData.room || '').trim(),
+        notes: (orderData.notes || '').trim()
+      },
+      items: orderData.items || [
+        { id: "cu-file-hardbound-gold", name: "Practical File", quantity: 1, price: 40, aspectRatio: "3:4" }
+      ],
+      subtotal: Number(orderData.subtotal) || 40,
+      deliveryFee: Number(orderData.deliveryFee) || 0,
+      totalAmount: Number(orderData.totalAmount) || 40,
+      total: Number(orderData.totalAmount) || 40,
+      deliverySlot: orderData.isSuperExpress ? "⚡ Super Express Delivery" : "Regular Delivery",
+      isSuperExpress: Boolean(orderData.isSuperExpress),
+      status: orderData.status || "pending",
+      paymentMethod: orderData.paymentMethod || "Cash on Delivery",
+      paymentStatus: orderData.paymentStatus || "Paid",
+      assignedRunner: orderData.assignedRunner || (hostelName.toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)")
+    };
+
+    setOrders(prev => [manualOrder, ...prev]);
+    return manualOrder;
+  };
+
+  // Reset orders
+  const resetToSampleOrders = () => {
+    setOrders([]);
+    try {
+      localStorage.setItem('cu_orders_v5', JSON.stringify([]));
+    } catch { /* ignore */ }
   };
 
   // Delete / cancel order
@@ -639,7 +843,7 @@ export function CartProvider({ children }) {
     }
   };
 
-  // Master Admin Order Modification: update status, runner, room, notes, payment
+  // Order Modification: update status, runner, room, notes, payment
   const updateOrder = (orderId, updates = {}) => {
     let updatedOrder = null;
     setOrders(prev => prev.map(order => {
@@ -778,13 +982,13 @@ export function CartProvider({ children }) {
     const now = new Date();
     const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     
-    // Rotating sample hostels: Zakir -> Himanshu, NC -> Ankit
+    // Rotating sample hostels: Zakir -> Himanshu, NC -> Vinay
     const sampleLocations = [
       { hostel: "Zakir A", room: "204", student: "Mayank Sharma", uid: "21BCS10452", runner: "Himanshu (Zakir Runner)" },
       { hostel: "Zakir C", room: "312", student: "Aman Verma", uid: "22BCS10243", runner: "Himanshu (Zakir Runner)" },
-      { hostel: "NC 1", room: "105", student: "Rohit Kumar", uid: "23BCS10891", runner: "Ankit (NC Runner)" },
-      { hostel: "NC 3", room: "404", student: "Karan Singh", uid: "21BCS10564", runner: "Ankit (NC Runner)" },
-      { hostel: "NC 11", room: "508", student: "Deepak Joshi", uid: "22BCS10377", runner: "Ankit (NC Runner)" },
+      { hostel: "NC 1", room: "105", student: "Rohit Kumar", uid: "23BCS10891", runner: "Vinay (NC Runner)" },
+      { hostel: "NC 3", room: "404", student: "Karan Singh", uid: "21BCS10564", runner: "Vinay (NC Runner)" },
+      { hostel: "NC 11", room: "508", student: "Deepak Joshi", uid: "22BCS10377", runner: "Vinay (NC Runner)" },
       { hostel: "Zakir B", room: "118", student: "Sahil Mehta", uid: "21BCS10912", runner: "Himanshu (Zakir Runner)" }
     ];
     const picked = sampleLocations[Math.floor(Math.random() * sampleLocations.length)];
@@ -806,7 +1010,7 @@ export function CartProvider({ children }) {
         {
           id: "cu-file-hardbound-gold",
           name: "Practical File",
-          price: 149,
+          price: 40,
           quantity: 1,
           image: "/assets/products/practical-file.png",
           aspectRatio: "3:4"
@@ -819,9 +1023,9 @@ export function CartProvider({ children }) {
           aspectRatio: "4:3"
         }
       ],
-      subtotal: 229,
+      subtotal: 120,
       deliveryFee: 0,
-      totalAmount: 229,
+      totalAmount: 120,
       deliverySlot: "⚡ Super Express (30-40 mins)",
       status: "paid",
       paymentMethod: "UPI (Google Pay)",
@@ -920,6 +1124,8 @@ export function CartProvider({ children }) {
       updateOrderStatus,
       deleteOrder,
       updateOrder,
+      addManualOrder,
+      resetToSampleOrders,
       clearAllOrders,
       reorder,
       createTestOrder,
@@ -933,7 +1139,9 @@ export function CartProvider({ children }) {
       reloadSupabaseOrders,
       myOrderIds,
       registerMyOrderId,
-      trackOrder
+      trackOrder,
+      storeSettings,
+      announcementBanner: storeSettings?.announcementBanner || "⚡ Same-Day Room Drops Across All CU Hostels (Zakir, NC & South Campus) • Order Before 11 PM"
     }}>
       {children}
     </CartContext.Provider>

@@ -10,11 +10,8 @@ import PracticalFilesPage from './pages/storefront/PracticalFilesPage';
 import BlankA4SheetsPage from './pages/storefront/BlankA4SheetsPage';
 import Checkout from './pages/storefront/Checkout';
 import Orders from './pages/storefront/Orders';
-import ManagerDashboard from './pages/manager/ManagerDashboard';
-import SuperAdminDashboard from './pages/admin/SuperAdminDashboard';
-import Login from './pages/auth/Login';
-import ProtectedRoute from './components/common/ProtectedRoute';
 import MobileBottomNav from './components/layout/MobileBottomNav';
+import StoreClosedAnnouncementModal from './components/modals/StoreClosedAnnouncementModal';
 
 export default function App() {
   return (
@@ -22,53 +19,19 @@ export default function App() {
       <AuthProvider>
         <ProductProvider>
           <CartProvider>
+            <StoreClosedAnnouncementModal />
             <div className="min-h-screen flex flex-col bg-cu-dark text-slate-100 selection:bg-emerald-500 selection:text-slate-950 font-sans">
               <Navbar />
               <main className="flex-grow">
                 <Routes>
-                  {/* Individual Storefront Pages Connected via Navigation Buttons */}
+                  {/* Storefront Pages */}
                   <Route path="/" element={<PracticalFilesPage />} />
                   <Route path="/practical-files" element={<PracticalFilesPage />} />
                   <Route path="/blank-a4-sheets" element={<BlankA4SheetsPage />} />
                   <Route path="/orders" element={<Orders />} />
 
-                  {/* Checkout & Login */}
+                  {/* Checkout */}
                   <Route path="/checkout" element={<Checkout />} />
-                  <Route path="/login" element={<Login />} />
-
-                  {/* Manager & Admin Dashboards */}
-                  <Route 
-                    path="/manager" 
-                    element={
-                      <ProtectedRoute allowedRoles={['manager', 'admin']}>
-                        <ManagerDashboard />
-                      </ProtectedRoute>
-                    } 
-                  />
-                  <Route 
-                    path="/admin" 
-                    element={
-                      <ProtectedRoute allowedRoles={['admin']}>
-                        <SuperAdminDashboard />
-                      </ProtectedRoute>
-                    } 
-                  />
-                  <Route 
-                    path="/master-admin" 
-                    element={
-                      <ProtectedRoute allowedRoles={['admin']}>
-                        <SuperAdminDashboard />
-                      </ProtectedRoute>
-                    } 
-                  />
-                  <Route 
-                    path="/cu-admin-vault" 
-                    element={
-                      <ProtectedRoute allowedRoles={['admin']}>
-                        <SuperAdminDashboard />
-                      </ProtectedRoute>
-                    } 
-                  />
 
                   {/* Fallback */}
                   <Route path="*" element={<Navigate to="/practical-files" replace />} />

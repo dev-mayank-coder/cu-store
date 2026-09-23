@@ -9,7 +9,7 @@ A full-stack, high-performance e-commerce platform built specifically for studen
 - **Frontend:** React 19, React Router v7, Tailwind CSS v3, PostCSS, Autoprefixer
 - **State & Roles:** Context API (`AuthContext` with role-based routing for `student`, `manager`, `admin`, and `CartContext` with real-time price & student discount calculations)
 - **Icons & Effects:** Lucide React, Canvas Confetti
-- **Payments:** Cashfree Payments integration & interactive UPI / Card Sandbox simulator
+- **Payments:** Razorpay Payments integration & interactive UPI / Card Sandbox simulator
 
 ---
 
@@ -44,26 +44,29 @@ Each product card and banner is designed with exact aspect ratios:
    ```
 *Note: If no image is provided, the bespoke vector placeholder automatically renders with official Chandigarh University lab manual & JK Copier textures!*
 
+## 🛒 Storefront Routes & Flow
+
+1. **Practical Files (`/` & `/practical-files`)**
+   - Official Chandigarh University lab manuals and practical notebooks (₹40).
+   - One-click "Add to Cart" or "Buy Now".
+
+2. **Blank A4 Sheets (`/blank-a4-sheets`)**
+   - 5 pack tiers (12 sheets: ₹10, 50 sheets: ₹45, 100 sheets: ₹80, 250 sheets: ₹175, 500 sheets: ₹329).
+   - Instant pack size selection & cart sync.
+
+3. **Checkout (`/checkout`)**
+   - Instant hostel room drop details (Zakir, NC, South Campus).
+   - Integrated Razorpay payment gateway (UPI, QR, Cards, NetBanking).
+
+4. **Order Tracking (`/orders`)**
+   - Live order tracking and delivery status.
+
 ---
 
-## 🛡️ Role-Based Routing & Testing
+## 🗄️ Supabase Setup
 
-You can instantly switch roles using the **Role Selector** in the navigation bar, or sign in via the `/login` portal:
-
-1. **Student (`/`)**
-   - Browse CU department practical files (CSE/AIT, ME, Pharmacy, ECE, Law, MBA).
-   - Document upload & print calculator (Printing Wallah feature).
-   - Quick academic templates (Assignment Front Page generator, Detention slip).
-   - Express hostel checkout (Zakir, NC, Shivalik, Sukhna) with simulated UPI / COD.
-   - Live order tracking at `/orders`.
-
-2. **Hostel Fulfillment Manager (`/manager`)**
-   - Live hostel dispatch queue.
-   - One-click order state transitions (Printing & Packing ➔ Out to Hostel ➔ Delivered).
-   - Direct WhatsApp student contact links.
-   - Hub inventory & stock replenishment.
-
-3. **Super Administrator (`/admin`)**
-   - Campus revenue analytics & department demand breakdown.
-   - Add/edit/delete practical files and pricing.
-   - Hostel delivery zones & surcharge configurations.
+To set up or refresh your Supabase database:
+1. Open your [Supabase Dashboard](https://supabase.com/dashboard).
+2. Navigate to **SQL Editor** ➔ **New query**.
+3. Copy and run the entire script in [`supabase/schema.sql`](supabase/schema.sql).
+4. All tables (`orders`, `products`, `inventory`), authoritative catalog prices, indexes, and RLS policies will be created and synchronized automatically.

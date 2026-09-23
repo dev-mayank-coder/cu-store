@@ -3,14 +3,6 @@
  * Chandigarh University Store
  */
 
-// Precomputed SHA-256 hashes for privileged role verification (no plain-text passwords in code)
-export const ROLE_HASHES = {
-  // SHA-256 of manager password
-  manager: "5148fc124d0836d30ab5cbf9d6804ac8a69ffd6840eb904c0dbedbbbd31f54d9",
-  // SHA-256 of super admin password
-  admin: "df0c70eddc5e7210cd7fbc8e3c61d3f8ccb4ba9db8a545aeb8404d521f37afb4"
-};
-
 /**
  * Hash a plain text string using Web Crypto API SHA-256
  */

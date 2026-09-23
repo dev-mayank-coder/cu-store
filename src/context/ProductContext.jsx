@@ -11,7 +11,28 @@ const ProductContext = createContext(null);
 
 export function ProductProvider({ children }) {
   // Shared products - Database is the single source of truth
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cu_products_override');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return INITIAL_PRODUCTS.map(initial => {
+            const found = parsed.find(p => p.id === initial.id);
+            if (!found) return initial;
+            return {
+              ...initial,
+              price: found.price !== undefined ? found.price : initial.price,
+              originalPrice: found.originalPrice !== undefined ? found.originalPrice : initial.originalPrice,
+              stock: found.stock !== undefined ? found.stock : initial.stock,
+              image: initial.image // Canonical Cloudinary image asset
+            };
+          });
+        }
+      }
+    } catch { /* ignore */ }
+    return INITIAL_PRODUCTS;
+  });
   const [isDbLoading, setIsDbLoading] = useState(true);
 
   // 1. Fetch live product price and stock from shared database on mount
@@ -22,19 +43,27 @@ export function ProductProvider({ children }) {
       setIsDbLoading(true);
       try {
         const overrides = await fetchProductsFromSupabase();
-        if (overrides && isMounted) {
-          setProducts(prev => prev.map(p => {
-            const ov = overrides[p.id];
-            if (ov) {
-              return {
-                ...p,
-                price: ov.price !== undefined ? ov.price : p.price,
-                originalPrice: ov.originalPrice !== undefined ? ov.originalPrice : p.originalPrice,
-                stock: ov.stock !== undefined ? ov.stock : p.stock
-              };
-            }
-            return p;
-          }));
+        if (overrides && Object.keys(overrides).length > 0 && isMounted) {
+          setProducts(prev => {
+            const updated = prev.map(p => {
+              const ov = overrides[p.id];
+              const canonical = INITIAL_PRODUCTS.find(init => init.id === p.id);
+              if (ov) {
+                return {
+                  ...p,
+                  image: canonical ? canonical.image : p.image,
+                  price: ov.price !== undefined ? ov.price : p.price,
+                  originalPrice: ov.originalPrice !== undefined ? ov.originalPrice : p.originalPrice,
+                  stock: ov.stock !== undefined ? ov.stock : p.stock
+                };
+              }
+              return canonical ? { ...p, image: canonical.image } : p;
+            });
+            try {
+              localStorage.setItem('cu_products_override', JSON.stringify(updated));
+            } catch { /* ignore */ }
+            return updated;
+          });
         }
       } catch (err) {
         console.warn("Failed to load products from shared database:", err);
@@ -45,6 +74,43 @@ export function ProductProvider({ children }) {
 
     loadDatabaseProducts();
     return () => { isMounted = false; };
+  }, []);
+
+  // 1b. Live polling every 3 seconds to sync product price updates from manager console
+  useEffect(() => {
+    const syncProducts = async () => {
+      try {
+        const overrides = await fetchProductsFromSupabase();
+        if (overrides && Object.keys(overrides).length > 0) {
+          setProducts(prev => {
+            let changed = false;
+            const updated = prev.map(p => {
+              const ov = overrides[p.id];
+              if (ov && (ov.price !== p.price || ov.stock !== p.stock || ov.originalPrice !== p.originalPrice)) {
+                changed = true;
+                return {
+                  ...p,
+                  price: ov.price !== undefined ? ov.price : p.price,
+                  originalPrice: ov.originalPrice !== undefined ? ov.originalPrice : p.originalPrice,
+                  stock: ov.stock !== undefined ? ov.stock : p.stock
+                };
+              }
+              return p;
+            });
+            if (changed) {
+              try {
+                localStorage.setItem('cu_products_override', JSON.stringify(updated));
+              } catch { /* ignore */ }
+              return updated;
+            }
+            return prev;
+          });
+        }
+      } catch { /* ignore */ }
+    };
+
+    const interval = setInterval(syncProducts, 3000);
+    return () => clearInterval(interval);
   }, []);
 
   // 2. Realtime Supabase PostgreSQL listener: broadcast price/stock updates to all users instantly
@@ -99,21 +165,8 @@ export function ProductProvider({ children }) {
     };
   }, []);
 
-  // Superuser Price Changing & Stock Updating Function with Database Persistence
+  // Price & Stock Update Function with Database Persistence
   const updateProductPrice = async (productId, newPrice, newOriginalPrice = null, newStock = null) => {
-    // Only authorized admin can update product price or stock
-    const authUser = (() => {
-      try {
-        const saved = localStorage.getItem('cu_auth_user');
-        return saved ? JSON.parse(saved) : null;
-      } catch { return null; }
-    })();
-
-    if (!authUser || authUser.role !== 'admin') {
-      console.warn("Unauthorized: Only authorized admin can modify product price or stock.");
-      return { success: false, error: "Unauthorized: Admin privileges required." };
-    }
-
     const numPrice = Number(newPrice);
     const numOrig = newOriginalPrice !== null && newOriginalPrice !== undefined && newOriginalPrice !== "" ? Number(newOriginalPrice) : null;
     const numStock = newStock !== null && newStock !== undefined && newStock !== "" ? Number(newStock) : null;

@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 /**
  * Supabase Database Integration for Chandigarh University Campus Store
  * Handles:
- * 1. Orders table (live sync for student orders & manager fulfillment queue)
+ * 1. Orders table (live sync for student orders & order tracking)
  * 2. Inventory table (live material stock counts with -/+ updates)
  * 3. Realtime subscriptions (instant multi-device sync without page reload)
  */
@@ -170,23 +170,64 @@ export const testSupabaseConnection = async () => {
  */
 export const normalizeOrderFromDb = (row) => {
   if (!row) return null;
+  
+  // Guard against corrupt, empty, or test artifacts
+  const idStr = String(row.id || '').trim();
+  if (!idStr || idStr.startsWith('INSPECT-') || idStr.startsWith('TEST-')) return null;
+
+  let items = [];
+  try {
+    items = typeof row.items === 'string' ? JSON.parse(row.items) : (row.items || []);
+  } catch { items = []; }
+
+  // Must have at least one product item
+  if (!Array.isArray(items) || items.length === 0) return null;
+
+  let customer = {};
+  try {
+    customer = typeof row.customer === 'string' ? JSON.parse(row.customer) : (row.customer || {});
+  } catch { customer = {}; }
+
+  const subtotal = Number(row.subtotal != null ? row.subtotal : (row.sub_total != null ? row.sub_total : 0)) || 0;
+  const deliveryFee = Number(row.delivery_fee != null ? row.delivery_fee : (row.deliveryFee != null ? row.deliveryFee : 0)) || 0;
+  
+  // Total Amount calculation with robust fallback chain
+  let totalAmount = Number(
+    row.total_amount != null ? row.total_amount : 
+    (row.totalAmount != null ? row.totalAmount : 
+    (row.total != null ? row.total : 0))
+  );
+
+  // If totalAmount is missing or 0, calculate from items + delivery fee
+  if ((!totalAmount || isNaN(totalAmount) || totalAmount <= 0) && items.length > 0) {
+    const computedItems = items.reduce((sum, it) => {
+      const price = Number(it.price != null ? it.price : 0) || 0;
+      const qty = Number(it.quantity != null ? it.quantity : 1) || 1;
+      return sum + (price * qty);
+    }, 0);
+    totalAmount = computedItems + deliveryFee;
+  }
+  if ((!totalAmount || isNaN(totalAmount) || totalAmount <= 0) && subtotal > 0) {
+    totalAmount = subtotal + deliveryFee;
+  }
+
   return {
-    id: row.id,
+    id: idStr,
     date: row.date || (row.created_at ? new Date(row.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Today'),
-    createdAt: row.created_at || new Date().toISOString(),
-    deliveredAt: row.delivered_at || null,
-    customer: typeof row.customer === 'string' ? JSON.parse(row.customer) : (row.customer || {}),
-    items: typeof row.items === 'string' ? JSON.parse(row.items) : (row.items || []),
-    subtotal: Number(row.subtotal) || 0,
-    deliveryFee: Number(row.delivery_fee) || 0,
-    totalAmount: Number(row.total_amount) || 0,
-    deliverySlot: row.delivery_slot || 'Regular Delivery',
-    isSuperExpress: Boolean(row.is_super_express),
-    status: row.status === 'delivered' ? 'delivered' : 'paid',
-    paymentMethod: row.payment_method || 'UPI',
-    paymentStatus: row.payment_status || 'Paid',
-    paymentId: row.payment_id || '',
-    assignedRunner: row.assigned_runner || 'Ankit (NC Runner)'
+    createdAt: row.created_at || row.createdAt || new Date().toISOString(),
+    deliveredAt: row.delivered_at || row.deliveredAt || null,
+    customer,
+    items,
+    subtotal: subtotal || totalAmount,
+    deliveryFee,
+    totalAmount: Number(totalAmount) || 0,
+    deliverySlot: row.delivery_slot || row.deliverySlot || 'Regular Delivery',
+    isSuperExpress: Boolean(row.is_super_express != null ? row.is_super_express : row.isSuperExpress),
+    status: row.status === 'delivered' ? 'delivered' : (row.status || 'paid'),
+    paymentMethod: row.payment_method || row.paymentMethod || 'UPI',
+    paymentStatus: row.payment_status || row.paymentStatus || (row.payment_id || row.paymentId ? 'Paid' : 'Pending'),
+    paymentId: row.payment_id || row.paymentId || '',
+    assignedRunner: row.assigned_runner || row.assignedRunner || 'Vinay (NC Runner)'
   };
 };
 
@@ -210,7 +251,7 @@ export const orderToDbPayload = (order) => {
     payment_method: order.paymentMethod || 'UPI',
     payment_status: order.paymentStatus || 'Paid',
     payment_id: order.paymentId || '',
-    assigned_runner: order.assignedRunner || 'Ankit (NC Runner)'
+    assigned_runner: order.assignedRunner || 'Vinay (NC Runner)'
   };
 };
 
@@ -241,7 +282,7 @@ export const fetchMyOrdersFromSupabase = async (myOrderIds = []) => {
       return null;
     }
 
-    return (data || []).map(normalizeOrderFromDb);
+    return (data || []).map(normalizeOrderFromDb).filter(Boolean);
   } catch (err) {
     console.warn("Error in fetchMyOrdersFromSupabase:", err);
     return null;
@@ -289,7 +330,7 @@ export const fetchOrdersByPhoneFromSupabase = async (phoneDigits) => {
       .limit(20);
 
     if (error || !data) return [];
-    return (data || []).map(normalizeOrderFromDb);
+    return (data || []).map(normalizeOrderFromDb).filter(Boolean);
   } catch {
     return [];
   }
@@ -396,7 +437,7 @@ export const fetchOrdersFromSupabase = async () => {
       return null;
     }
 
-    return (data || []).map(normalizeOrderFromDb);
+    return (data || []).map(normalizeOrderFromDb).filter(Boolean);
   } catch (err) {
     console.warn("Error in fetchOrdersFromSupabase:", err);
     return null;
@@ -480,7 +521,7 @@ export const deleteOrderFromSupabase = async (orderId) => {
 };
 
 /**
- * Delete ALL orders from Supabase (Master Admin Purge)
+ * Delete ALL orders from Supabase (Purge)
  */
 export const clearAllOrdersInSupabase = async () => {
   const client = getSupabase();
@@ -597,6 +638,18 @@ export const PRODUCT_INVENTORY_MAP = {
  * Fetch product overrides (price and stock) from Supabase
  */
 export const fetchProductsFromSupabase = async () => {
+  // 1. First attempt: Shared backend API (instant local persistence & cloud bridge)
+  try {
+    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+    const res = await fetch(`${baseUrl}/api/products`, { signal: AbortSignal.timeout(3000) });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success && data.products && Object.keys(data.products).length > 0) {
+        return data.products;
+      }
+    }
+  } catch { /* ignore */ }
+
   const client = getSupabase();
   if (!client) return null;
 
@@ -644,25 +697,33 @@ export const fetchProductsFromSupabase = async () => {
 };
 
 /**
- * Update product price and stock in shared Supabase database
- * Attempts authorized backend API call first (server-side verification),
- * with graceful database client fallback.
+ * Update product price and stock in shared database
+ * Supports both updateProductInSupabase(id, { price, originalPrice, stock })
+ * and updateProductInSupabase(id, price, originalPrice, stock)
  */
-export const updateProductInSupabase = async (productId, { price, originalPrice, stock }) => {
+export const updateProductInSupabase = async (productId, priceOrObj, origPrice, stockCount) => {
+  let price, originalPrice, stock;
+  if (typeof priceOrObj === 'object' && priceOrObj !== null) {
+    price = priceOrObj.price;
+    originalPrice = priceOrObj.originalPrice;
+    stock = priceOrObj.stock;
+  } else {
+    price = priceOrObj;
+    originalPrice = origPrice;
+    stock = stockCount;
+  }
+
   const numPrice = Number(price);
   const numStock = stock !== null && stock !== undefined && stock !== '' ? Number(stock) : null;
   const numOrig = originalPrice !== null && originalPrice !== undefined && originalPrice !== '' ? Number(originalPrice) : null;
 
-  // 1. First attempt: Authorized backend API call with HMAC session token
+  // 1. First attempt: Backend API call
   try {
-    const adminToken = sessionStorage.getItem('cu_auth_token') || localStorage.getItem('cu_auth_token') || 'df0c70eddc5e7210cd7fbc8e3c61d3f8ccb4ba9db8a545aeb8404d521f37afb4';
-    const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
     const res = await fetch(`${baseUrl}/api/products/${encodeURIComponent(productId)}`, {
       method: 'PUT',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${adminToken}`,
-        'x-admin-key': adminToken
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
         price: numPrice,

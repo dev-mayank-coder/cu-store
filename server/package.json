@@ -8,13 +8,19 @@
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
-  "keywords": ["express", "cashfree", "supabase", "chandigarh-university"],
+  "keywords": [
+    "express",
+    "razorpay",
+    "supabase",
+    "chandigarh-university"
+  ],
   "author": "CU Student Network",
   "license": "MIT",
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "razorpay": "^2.9.8"
   }
 }

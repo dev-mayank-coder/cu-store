@@ -1,10 +1,9 @@
 /**
  * CU Store Frontend API Client
- * Connects Frontend to Standalone Backend (Render/Railway/Vercel)
- * with 100% Graceful Fallback for Preview
+ * Official Razorpay Standard Checkout & Verification Client
  */
 
-const getApiBaseUrl = () => {
+export const getApiBaseUrl = () => {
   try {
     const envUrl = import.meta.env?.VITE_API_URL;
     if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
@@ -38,161 +37,119 @@ export async function checkBackendHealth() {
 }
 
 /**
- * Call Backend to create official Cashfree Order & Payment Session ID
- * If backend is unavailable, gracefully falls back to client checkout for preview
+ * Call Backend to create official Razorpay Order ID
+ * Endpoint: POST /api/create-order (with fallback to /api/create-razorpay-order)
  */
-export async function createCashfreeOrderApi({ 
-  amount, 
-  items, 
-  deliverySlot, 
-  orderId,
-  customerName,
-  customerEmail,
-  customerPhone,
-  hostel,
-  room,
-  uid,
-  gatewayConfig
-}) {
+export async function createRazorpayOrderApi({ amount, items, deliverySlot, receipt, notes = {} }) {
   const baseUrl = getApiBaseUrl();
-  const headers = {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json'
+  const amountInPaise = Math.round(Number(amount || 0) * 100);
+
+  const payload = {
+    amount: amountInPaise,
+    currency: 'INR',
+    receipt: receipt || `rcpt_${Date.now().toString().slice(-8)}`,
+    items,
+    deliverySlot,
+    notes
   };
 
-  if (gatewayConfig?.appId) {
-    headers['x-cashfree-app-id'] = gatewayConfig.appId;
-  }
-  if (gatewayConfig?.secretKey) {
-    headers['x-cashfree-secret-key'] = gatewayConfig.secretKey;
-  }
-  if (gatewayConfig?.mode) {
-    headers['x-cashfree-mode'] = gatewayConfig.mode;
-  }
-
   try {
-    const res = await fetch(`${baseUrl}/api/create-cashfree-order`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        amount: Number(amount),
-        items,
-        deliverySlot,
-        orderId,
-        gatewayConfig,
-        customer: {
-          name: customerName,
-          email: customerEmail,
-          phone: customerPhone,
-          hostel,
-          room,
-          uid
-        }
-      }),
-      signal: AbortSignal.timeout(6000)
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      if (data.success) {
-        return {
-          success: true,
-          paymentSessionId: data.paymentSessionId,
-          orderId: data.orderId,
-          cfOrderId: data.cfOrderId,
-          amount: data.amount,
-          currency: data.currency || 'INR',
-          isMock: data.isMock || false
-        };
-      }
-    }
-  } catch (err) {
-    console.info('[CU Store] Backend API is offline or unreachable. Proceeding in preview mode:', err.message);
-  }
-
-  // Graceful fallback for preview mode
-  return {
-    success: true,
-    paymentSessionId: `session_preview_${Date.now()}`,
-    orderId: orderId || `cu_cf_${Date.now().toString().slice(-8)}`,
-    amount,
-    isMock: true,
-    message: 'Backend offline, using direct client gateway'
-  };
-}
-
-/**
- * Call Backend to verify Cashfree payment signature
- */
-export async function verifyCashfreePaymentApi({
-  orderId,
-  paymentSessionId,
-  signature
-}) {
-  const baseUrl = getApiBaseUrl();
-  try {
-    const res = await fetch(`${baseUrl}/api/verify-cashfree-payment`, {
+    let res = await fetch(`${baseUrl}/api/create-order`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
-      body: JSON.stringify({
-        orderId,
-        paymentSessionId,
-        signature
-      }),
-      signal: AbortSignal.timeout(4000)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000)
     });
 
-    if (res.ok) {
-      const data = await res.json();
+    if (res.status === 404) {
+      // Fallback to alias if /api/create-order not found
+      res = await fetch(`${baseUrl}/api/create-razorpay-order`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(12000)
+      });
+    }
+
+    const data = await res.json().catch(() => ({}));
+
+    if (res.ok && data.success && (data.order_id || data.orderId)) {
+      const orderId = data.order_id || data.orderId;
       return {
-        verified: data.verified !== false,
-        paymentId: data.paymentId || `cf_pay_${Date.now()}`,
-        mode: data.mode || 'standard'
+        success: true,
+        order_id: orderId,
+        orderId: orderId,
+        amount: data.amount,
+        currency: data.currency || 'INR',
+        keyId: data.keyId
       };
     }
-  } catch (err) {
-    console.info('[CU Store] Verification API fallback:', err.message);
-  }
 
-  return {
-    verified: true,
-    fallback: true,
-    paymentId: `cf_pay_${Date.now()}`
-  };
+    return {
+      success: false,
+      error: data.error || `Server error (${res.status})`
+    };
+  } catch (err) {
+    console.error('[CU Store] Backend create-order API error:', err.message);
+    return {
+      success: false,
+      error: 'Backend API is offline or unreachable: ' + err.message
+    };
+  }
 }
 
-// Backwards compatibility aliases
-export const createRazorpayOrderApi = createCashfreeOrderApi;
-export const verifyRazorpayPaymentApi = verifyCashfreePaymentApi;
-
 /**
- * Test Cashfree API credentials connection
+ * Call Backend to verify payment signature cryptographically
+ * Endpoint: POST /api/verify-payment
+ * Returns success only if signatures match
  */
-export async function testCashfreeConnectionApi({ appId, secretKey, mode = 'sandbox' }) {
+export async function verifyRazorpayPaymentApi({
+  razorpay_order_id,
+  razorpay_payment_id,
+  razorpay_signature
+}) {
   const baseUrl = getApiBaseUrl();
   try {
-    const res = await fetch(`${baseUrl}/api/test-cashfree-connection`, {
+    const res = await fetch(`${baseUrl}/api/verify-payment`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
-      body: JSON.stringify({ appId, secretKey, mode }),
-      signal: AbortSignal.timeout(8000)
+      body: JSON.stringify({
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature
+      }),
+      signal: AbortSignal.timeout(12000)
     });
+
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data.success) {
-      return { success: true, message: data.message || 'Connected successfully to Cashfree!' };
+
+    if (res.ok && data.success && data.verified) {
+      return {
+        verified: true,
+        paymentId: data.paymentId || data.payment_id || razorpay_payment_id,
+        orderId: data.orderId || data.order_id || razorpay_order_id,
+        mode: data.mode || 'production'
+      };
     }
-    return { 
-      success: false, 
-      error: data.error || `Cashfree returned HTTP ${res.status}: Check your App ID & Secret Key.` 
+
+    return {
+      verified: false,
+      error: data.error || 'Payment signature verification failed. Please contact support if debited.'
     };
   } catch (err) {
-    return { success: false, error: `Connection failed: ${err.message}` };
+    console.error('[CU Store] Payment verification network error:', err.message);
+    return {
+      verified: false,
+      error: 'Unable to verify payment with server: ' + err.message
+    };
   }
 }
-

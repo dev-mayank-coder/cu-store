@@ -39,3 +39,13 @@ export const PRODUCT_CATEGORIES = [
   { id: "stationery", label: "Lab Stationary & Tools", icon: "PenTool" },
   { id: "print-service", label: "Custom Document Print", icon: "Printer" }
 ];
+
+// Student Help & Community Links
+export const HELPLINE_NUMBERS = [
+  { phone: "8449539314", label: "Helpline 1", display: "+91 84495 39314", name: "Mayank" },
+  { phone: "9437256443", label: "Himanshu", display: "+91 94372 56443", name: "Himanshu" },
+  { phone: "9253077761", label: "Vinay", display: "+91 92530 77761", name: "Vinay" }
+];
+
+export const WHATSAPP_COMMUNITY_LINK = "https://chat.whatsapp.com/CT086eJlzuU8vtio3pzJtu";
+

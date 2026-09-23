@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, MapPin, Clock, Phone, ShieldCheck, Heart } from 'lucide-react';
+import { BookOpen, MapPin, Clock, Phone, ShieldCheck, Heart, Users, ExternalLink } from 'lucide-react';
+import { HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 
 export default function Footer() {
   return (
@@ -62,19 +63,45 @@ export default function Footer() {
 
           {/* Timings & Support */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Hostel Timings & Help</h4>
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">Student Help & Community</h4>
             <div className="space-y-2 text-xs">
               <div className="flex items-center gap-2">
-                <Clock className="w-3.5 h-3.5 text-emerald-400" />
+                <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Daily: 8:00 AM – 12:30 AM (Midnight)</span>
               </div>
-              <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                <span>WhatsApp Helpline: +91 98765 43210</span>
+              
+              <div className="pt-1 space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-400 block">Campus Helplines (Call / WhatsApp):</span>
+                {HELPLINE_NUMBERS.map(h => (
+                  <div key={h.phone} className="flex items-center gap-2 text-slate-300">
+                    <Phone className="w-3 h-3 text-emerald-400 shrink-0" />
+                    <a href={`tel:${h.phone}`} className="hover:text-emerald-400 transition-colors font-mono font-bold">{h.phone}</a>
+                    <span className="text-slate-400 text-[11px] font-medium">({h.label})</span>
+                    <span className="text-slate-600">•</span>
+                    <a 
+                      href={`https://wa.me/91${h.phone}?text=Hi%2C%20inquiry%20regarding%20Chandigarh%20University%20Stationery%20Store`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-emerald-400 hover:text-emerald-300 text-[11px] font-semibold"
+                    >
+                      WhatsApp
+                    </a>
+                  </div>
+                ))}
               </div>
-              <p className="text-[11px] text-slate-500 pt-2">
-                Stationed at Block 1 Ground Floor Dispatch Desk, Chandigarh University
-              </p>
+
+              <div className="pt-2">
+                <a
+                  href={WHATSAPP_COMMUNITY_LINK}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all shadow-sm"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Join WhatsApp Community</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -86,11 +113,7 @@ export default function Footer() {
             <span>for Chandigarh University Students</span>
           </div>
           <div className="flex items-center gap-4">
-            <Link to="/orders" className="hover:text-white">Track Order</Link>
-            <span>•</span>
-            <Link to="/manager" className="hover:text-white">Hostel Manager</Link>
-            <span>•</span>
-            <Link to="/admin" className="hover:text-white">Super Admin</Link>
+            <Link to="/orders" className="hover:text-white transition-colors">Track Order</Link>
           </div>
         </div>
       </div>

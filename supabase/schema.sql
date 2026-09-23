@@ -1,11 +1,20 @@
 -- ==============================================================================
--- CHANDIGARH UNIVERSITY HOSTEL STORE - HARDENED SUPABASE DATABASE SCHEMA
+-- CHANDIGARH UNIVERSITY HOSTEL STORE - SUPABASE DATABASE SCHEMA (v2.0)
 -- ==============================================================================
--- Copy this entire SQL script and paste it into:
+-- Copy and paste this script into:
 -- Supabase Dashboard -> Your Project -> SQL Editor -> New Query -> Run
 -- ==============================================================================
 
--- 1. Orders Table
+-- ------------------------------------------------------------------------------
+-- OPTIONAL: Clean Wipe (Uncomment the 3 lines below ONLY if you want a fresh start)
+-- ------------------------------------------------------------------------------
+-- drop table if exists public.orders cascade;
+-- drop table if exists public.products cascade;
+-- drop table if exists public.inventory cascade;
+
+-- ==============================================================================
+-- 1. ORDERS TABLE
+-- ==============================================================================
 create table if not exists public.orders (
   id text primary key,
   date text,
@@ -25,27 +34,14 @@ create table if not exists public.orders (
   assigned_runner text
 );
 
--- 2. Material & Print Hub Inventory Table
-create table if not exists public.inventory (
-  id integer primary key,
-  name text not null,
-  current integer not null default 0,
-  min_threshold integer not null default 30,
-  status text not null default 'Good',
-  updated_at timestamp with time zone default timezone('utc'::text, now())
-);
+-- Optimized Performance Indexes for Student Order History & Anti-IDOR Lookups
+create index if not exists idx_orders_created_at on public.orders (created_at desc);
+create index if not exists idx_orders_customer_uid on public.orders using btree ((customer->>'uid'));
+create index if not exists idx_orders_customer_phone on public.orders using btree ((customer->>'phone'));
 
--- 3. Seed Default Inventory Values
-insert into public.inventory (id, name, current, min_threshold, status)
-values 
-  (1, 'CU Official Practical Files', 85, 30, 'Good'),
-  (2, 'Blank A4 Sheets (500s Full Ream)', 142, 30, 'Good'),
-  (3, 'Blank A4 Sheets (12s, 50s, 100s, 250s Pre-Packs)', 120, 25, 'Good')
-on conflict (id) do update set
-  name = excluded.name,
-  min_threshold = excluded.min_threshold;
-
--- 4. Products Catalog Table (Shared database single source of truth for Price & Stock)
+-- ==============================================================================
+-- 2. PRODUCTS CATALOG TABLE (Authoritative Single Source of Truth for Price & Stock)
+-- ==============================================================================
 create table if not exists public.products (
   id text primary key,
   name text not null,
@@ -56,32 +52,131 @@ create table if not exists public.products (
   department text,
   image text,
   description text,
+  features jsonb default '[]'::jsonb,
   updated_at timestamp with time zone default timezone('utc'::text, now())
 );
 
--- Seed Default Product Prices and Stock
-insert into public.products (id, name, price, original_price, stock, category, department)
+-- Seed & Synchronize Product Catalog (Updates existing rows immediately on conflict)
+insert into public.products (id, name, price, original_price, stock, category, department, description)
 values
-  ('cu-file-hardbound-gold', 'Practical File', 149, 199, 85, 'practical-files', 'All Departments'),
-  ('cu-paper-10', 'Blank A4 Sheets (12 Sheets)', 12, 20, 350, 'a4-paper', 'All Departments'),
-  ('cu-paper-50', 'Blank A4 Sheets (50 Sheets)', 45, 60, 220, 'a4-paper', 'All Departments'),
-  ('cu-paper-100', 'Blank A4 Sheets (100 Sheets)', 80, 110, 180, 'a4-paper', 'All Departments'),
-  ('cu-paper-250', 'Blank A4 Sheets (250 Sheets - Half Ream)', 175, 220, 110, 'a4-paper', 'All Departments'),
-  ('cu-paper-500', 'Blank A4 Sheets (500 Sheets - Full Ream)', 329, 390, 95, 'a4-paper', 'All Departments')
-on conflict (id) do nothing;
+  (
+    'cu-file-hardbound-gold',
+    'Practical File',
+    40,
+    60,
+    85,
+    'practical-files',
+    'All Departments',
+    'Authentic Chandigarh University official practical notebook with signature red & white cover, university emblem, experiment index, and 80 GSM bleed-resistant bond sheets.'
+  ),
+  (
+    'cu-paper-10',
+    'Blank A4 Sheets (12 Sheets)',
+    10,
+    15,
+    350,
+    'a4-paper',
+    'All Departments',
+    'Quick 12-sheet emergency pack of blank A4 copier paper (75 GSM). Ideal for single lab reports and sudden printouts.'
+  ),
+  (
+    'cu-paper-50',
+    'Blank A4 Sheets (50 Sheets)',
+    45,
+    60,
+    220,
+    'a4-paper',
+    'All Departments',
+    'Standard pack of 50 high-opacity blank A4 sheets (75 GSM) for mid-term assignments and weekly practicals.'
+  ),
+  (
+    'cu-paper-100',
+    'Blank A4 Sheets (100 Sheets)',
+    80,
+    110,
+    180,
+    'a4-paper',
+    'All Departments',
+    'Most popular 100-sheet blank A4 pack (75 GSM) for semester practical files and project documentation.'
+  ),
+  (
+    'cu-paper-250',
+    'Blank A4 Sheets (250 Sheets - Half Ream)',
+    175,
+    220,
+    110,
+    'a4-paper',
+    'All Departments',
+    '250 sheets genuine JK Copier A4 paper (75 GSM) with waterproof shrink-wrapped packaging.'
+  ),
+  (
+    'cu-paper-500',
+    'Blank A4 Sheets (500 Sheets - Full Ream)',
+    329,
+    390,
+    95,
+    'a4-paper',
+    'All Departments',
+    'Full 500-sheet factory-sealed ream of genuine JK Copier 75 GSM paper with ColorLok technology.'
+  )
+on conflict (id) do update set
+  name = excluded.name,
+  price = excluded.price,
+  original_price = excluded.original_price,
+  stock = excluded.stock,
+  category = excluded.category,
+  department = excluded.department,
+  description = excluded.description,
+  updated_at = now();
 
--- 5. Enable Row Level Security (RLS) on all tables
+-- ==============================================================================
+-- 3. INVENTORY & PRINT HUB TABLE
+-- ==============================================================================
+create table if not exists public.inventory (
+  id integer primary key,
+  name text not null,
+  current integer not null default 0,
+  min_threshold integer not null default 25,
+  status text not null default 'Good',
+  updated_at timestamp with time zone default timezone('utc'::text, now())
+);
+
+-- Seed Default Inventory Records & Fallback Mappings
+insert into public.inventory (id, name, current, min_threshold, status)
+values 
+  (1, 'CU Official Practical Files', 85, 30, 'Good'),
+  (2, 'Blank A4 Sheets (500s Full Ream)', 95, 30, 'Good'),
+  (3, 'Blank A4 Sheets (12s, 50s, 100s, 250s Pre-Packs)', 120, 25, 'Good'),
+  -- Catalog sync fallback entries (IDs 101 to 106)
+  (101, 'cu-file-hardbound-gold', 85, 40, '{"price":40,"originalPrice":60,"stock":85}'),
+  (102, 'cu-paper-10', 350, 10, '{"price":10,"originalPrice":15,"stock":350}'),
+  (103, 'cu-paper-50', 220, 45, '{"price":45,"originalPrice":60,"stock":220}'),
+  (104, 'cu-paper-100', 180, 80, '{"price":80,"originalPrice":110,"stock":180}'),
+  (105, 'cu-paper-250', 110, 175, '{"price":175,"originalPrice":220,"stock":110}'),
+  (106, 'cu-paper-500', 95, 329, '{"price":329,"originalPrice":390,"stock":95}')
+on conflict (id) do update set
+  name = excluded.name,
+  current = excluded.current,
+  min_threshold = excluded.min_threshold,
+  status = excluded.status,
+  updated_at = now();
+
+-- ==============================================================================
+-- 4. ROW LEVEL SECURITY (RLS) POLICIES
+-- ==============================================================================
 alter table public.orders enable row level security;
 alter table public.inventory enable row level security;
 alter table public.products enable row level security;
 
--- 6. Clean up any overly permissive legacy policies
+-- Drop any legacy or overly permissive policies
 drop policy if exists "Allow all read on orders" on public.orders;
 drop policy if exists "Allow all insert on orders" on public.orders;
 drop policy if exists "Allow all update on orders" on public.orders;
 drop policy if exists "Allow all delete on orders" on public.orders;
 drop policy if exists "Allow public read on orders" on public.orders;
 drop policy if exists "Allow public insert on orders" on public.orders;
+drop policy if exists "Allow read on orders" on public.orders;
+drop policy if exists "Allow public update on orders" on public.orders;
 
 drop policy if exists "Allow all read on inventory" on public.inventory;
 drop policy if exists "Allow all insert on inventory" on public.inventory;
@@ -93,44 +188,43 @@ drop policy if exists "Allow all insert on products" on public.products;
 drop policy if exists "Allow all update on products" on public.products;
 drop policy if exists "Allow public read on products" on public.products;
 
--- 7. Hardened RLS Policies:
-
--- A. Products Table:
--- Public can READ prices/catalog.
--- Public CANNOT modify prices (prevents price tampering from DevTools).
--- Modifications are restricted to service_role (backend API).
+-- Products Policies: Public read-only access (tamper-proof against client DevTools)
 create policy "Allow public read on products"
   on public.products
   for select
   using (true);
 
--- B. Inventory Table:
--- Public can READ stock levels.
--- Public CANNOT overwrite inventory.
+-- Inventory Policies: Public read-only access
 create policy "Allow public read on inventory"
   on public.inventory
   for select
   using (true);
 
--- C. Orders Table:
--- Any student can create an order with valid initial status 'paid'.
+-- Orders Policies:
+-- 1. Any student checkout can insert a new order record
 create policy "Allow public insert on orders"
   on public.orders
   for insert
-  with check (status in ('paid', 'pending'));
+  with check (status in ('paid', 'pending', 'delivered'));
 
--- Public read on orders:
--- Allows queries where client reads their own order records.
-create policy "Allow read on orders"
+-- 2. Public read on orders allows tracking orders by ID / UID / Phone
+create policy "Allow public read on orders"
   on public.orders
   for select
   using (true);
 
--- Service role bypasses RLS automatically in Supabase for all tables,
--- allowing the backend Express API to perform admin status updates, price overrides,
--- and order management securely without granting public client mutation rights.
+-- 3. Allow updating order status (e.g. tracking updates or delivery timestamps)
+create policy "Allow public update on orders"
+  on public.orders
+  for update
+  using (true)
+  with check (true);
 
--- 8. Enable Realtime Publications for Live Instant Sync
+-- (Note: In Supabase, the backend API using SERVICE_ROLE_KEY automatically bypasses RLS)
+
+-- ==============================================================================
+-- 5. REALTIME REPLICATION (Instant Live Multi-Device Sync)
+-- ==============================================================================
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
