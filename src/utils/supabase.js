@@ -14,25 +14,45 @@ export const STORAGE_KEYS = {
   STATUS: 'cu_supabase_status'
 };
 
+export const DEFAULT_SUPABASE_URL = 'https://mydctdkrfiwsmfouqkqj.supabase.co';
+export const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im15ZGN0ZGtyZml3c21mb3Vxa3FqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5MDIwNjQsImV4cCI6MjEwNTQ3ODA2NH0.Ti5_gfbs-bYJJRl_u3MLNwXaWkOMyB83liVAQiK0RLI';
+
+export const cleanToken = (token) => {
+  if (!token || typeof token !== 'string') return '';
+  let s = token.trim();
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+};
+
+export const isJwtValid = (token) => {
+  const s = cleanToken(token);
+  if (!s) return false;
+  if (s.startsWith('sb_secret_') || s.startsWith('sbp_')) return true;
+  const parts = s.split('.');
+  return parts.length === 3 && parts[0].length >= 10 && parts[1].length >= 10;
+};
+
 // Database configuration keys
 export const getSupabaseUrl = () => {
   try {
-    const envUrl = import.meta.env?.VITE_SUPABASE_URL;
-    if (envUrl && envUrl.trim()) return envUrl.trim();
-    const saved = localStorage.getItem(STORAGE_KEYS.URL);
-    if (saved && saved.trim()) return saved.trim();
+    const envUrl = cleanToken(import.meta.env?.VITE_SUPABASE_URL);
+    if (envUrl && envUrl.startsWith('http')) return envUrl.replace(/\/+$/, '');
+    const saved = cleanToken(localStorage.getItem(STORAGE_KEYS.URL));
+    if (saved && saved.startsWith('http')) return saved.replace(/\/+$/, '');
   } catch { /* ignore */ }
-  return '';
+  return DEFAULT_SUPABASE_URL;
 };
 
 export const getSupabaseAnonKey = () => {
   try {
-    const envKey = import.meta.env?.VITE_SUPABASE_ANON_KEY;
-    if (envKey && envKey.trim()) return envKey.trim();
-    const saved = localStorage.getItem(STORAGE_KEYS.ANON_KEY);
-    if (saved && saved.trim()) return saved.trim();
+    const envKey = cleanToken(import.meta.env?.VITE_SUPABASE_ANON_KEY);
+    if (envKey && isJwtValid(envKey)) return envKey;
+    const saved = cleanToken(localStorage.getItem(STORAGE_KEYS.ANON_KEY));
+    if (saved && isJwtValid(saved)) return saved;
   } catch { /* ignore */ }
-  return '';
+  return DEFAULT_SUPABASE_ANON_KEY;
 };
 
 export const isSupabaseConfigured = () => {
@@ -661,15 +681,19 @@ export const fetchProductsFromSupabase = async () => {
 
   // 2. Fallback to API if Supabase client not directly reachable
   try {
-    const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
-    if (baseUrl && !baseUrl.includes('localhost:5000')) {
-      const res = await fetch(`${baseUrl}/api/products`, { signal: AbortSignal.timeout(3000) });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.success && data.products && Object.keys(data.products).length > 0) {
-          return data.products;
+    const rawBaseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    const baseUrl = rawBaseUrl.includes('supabase.co') || rawBaseUrl.includes('localhost:5000') ? '' : rawBaseUrl;
+    const endpoints = ['/api/products', baseUrl ? `${baseUrl}/api/products` : null].filter(Boolean);
+    for (const ep of endpoints) {
+      try {
+        const res = await fetch(ep, { signal: AbortSignal.timeout(3000) });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.success && data.products && Object.keys(data.products).length > 0) {
+            return data.products;
+          }
         }
-      }
+      } catch { /* try next */ }
     }
   } catch { /* ignore */ }
 
@@ -745,7 +769,8 @@ export const updateProductInSupabase = async (productId, priceOrObj, origPrice, 
   // 2. Also call backend / serverless API (uses service key to bypass RLS)
   try {
     const adminToken = sessionStorage.getItem('cu_auth_token') || localStorage.getItem('cu_auth_token') || 'df0c70eddc5e7210cd7fbc8e3c61d3f8ccb4ba9db8a545aeb8404d521f37afb4';
-    const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    const rawBaseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    const baseUrl = rawBaseUrl.includes('supabase.co') ? '' : rawBaseUrl;
     const endpoints = [
       '/api/products',
       baseUrl ? `${baseUrl}/api/products` : null
@@ -757,7 +782,6 @@ export const updateProductInSupabase = async (productId, priceOrObj, origPrice, 
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${adminToken}`,
             'x-admin-key': adminToken
           },
           body: JSON.stringify({
