@@ -26,7 +26,8 @@ export default async function handler(req, res) {
     };
 
     const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'your_supabase_service_role_key_here';
+    const SERVICE_KEY = 'your_supabase_service_role_key_here';
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || SERVICE_KEY;
     try {
       const { createClient } = await import('@supabase/supabase-js');
       const sbClient = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
