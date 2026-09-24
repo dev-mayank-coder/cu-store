@@ -16,7 +16,7 @@ export default async function handler(req, res) {
 
     let amountInPaise = 0;
 
-    const DEFAULT_CATALOG_PRICES = {
+    let catalogPrices = {
       'cu-file-hardbound-gold': 40,
       'cu-paper-10': 10,
       'cu-paper-50': 45,
@@ -25,13 +25,29 @@ export default async function handler(req, res) {
       'cu-paper-500': 329
     };
 
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://mydctdkrfiwsmfouqkqj.supabase.co';
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_secret_OL0QZBvdMq7HiZ5WKt4lxA_9c-ipkY8';
+    try {
+      const { createClient } = await import('@supabase/supabase-js');
+      const sbClient = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+      const { data: dbProds } = await sbClient.from('products').select('id, price');
+      if (Array.isArray(dbProds) && dbProds.length > 0) {
+        dbProds.forEach(p => {
+          if (p.id && p.price != null) {
+            catalogPrices[p.id] = Number(p.price);
+          }
+        });
+      }
+    } catch { /* fallback to catalog */ }
+
     if (Array.isArray(items) && items.length > 0) {
       let computedSubtotal = 0;
       for (const item of items) {
         const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
-        const unitPrice = DEFAULT_CATALOG_PRICES[item.id] !== undefined
-          ? DEFAULT_CATALOG_PRICES[item.id]
-          : (Number(item.price) || 0);
+        const itemPrice = Number(item.price);
+        const unitPrice = (catalogPrices[item.id] !== undefined)
+          ? catalogPrices[item.id]
+          : (!isNaN(itemPrice) && itemPrice > 0 ? itemPrice : 40);
         computedSubtotal += unitPrice * qty;
       }
 
