@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://mydctdkrfiwsmfouqkqj.supabase.co';
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_secret_OL0QZBvdMq7HiZ5WKt4lxA_9c-ipkY8';
+const SERVICE_KEY = 'sb_secret_OL0QZBvdMq7HiZ5WKt4lxA_9c-ipkY8';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || SERVICE_KEY;
 
 function getSupabase() {
   if (!SUPABASE_URL || !SUPABASE_KEY) return null;

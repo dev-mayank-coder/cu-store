@@ -1,15 +1,25 @@
 import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://mydctdkrfiwsmfouqkqj.supabase.co';
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_secret_OL0QZBvdMq7HiZ5WKt4lxA_9c-ipkY8';
+const SERVICE_KEY = 'sb_secret_OL0QZBvdMq7HiZ5WKt4lxA_9c-ipkY8';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || SERVICE_KEY;
 
 const DEFAULT_PRODUCTS = {
-  'cu-file-hardbound-gold': { price: 40, originalPrice: 60, stock: 150 },
-  'cu-paper-10': { price: 10, originalPrice: 15, stock: 200 },
-  'cu-paper-50': { price: 45, originalPrice: 60, stock: 120 },
-  'cu-paper-100': { price: 80, originalPrice: 100, stock: 100 },
-  'cu-paper-250': { price: 175, originalPrice: 200, stock: 80 },
-  'cu-paper-500': { price: 329, originalPrice: 399, stock: 60 }
+  'cu-file-hardbound-gold': { price: 40, originalPrice: 60, stock: 150, name: 'Practical File' },
+  'cu-paper-10': { price: 10, originalPrice: 15, stock: 200, name: '10 A4 Sheets' },
+  'cu-paper-50': { price: 45, originalPrice: 60, stock: 120, name: '50 A4 Sheets' },
+  'cu-paper-100': { price: 80, originalPrice: 100, stock: 100, name: '100 A4 Sheets' },
+  'cu-paper-250': { price: 175, originalPrice: 200, stock: 80, name: '250 A4 Sheets' },
+  'cu-paper-500': { price: 329, originalPrice: 399, stock: 60, name: '500 A4 Sheets' }
+};
+
+const PRODUCT_INVENTORY_MAP = {
+  'cu-file-hardbound-gold': 101,
+  'cu-paper-10': 102,
+  'cu-paper-50': 103,
+  'cu-paper-100': 104,
+  'cu-paper-250': 105,
+  'cu-paper-500': 106
 };
 
 export default async function handler(req, res) {
@@ -68,7 +78,6 @@ export default async function handler(req, res) {
     if (supabase) {
       try {
         const updatePayload = {
-          id,
           price: numPrice,
           original_price: numOrig,
           updated_at: new Date().toISOString()
@@ -77,13 +86,44 @@ export default async function handler(req, res) {
           updatePayload.stock = numStock;
         }
 
-        const { error: upsertErr } = await supabase
+        const { data: updatedRows, error: updateErr } = await supabase
           .from('products')
-          .upsert(updatePayload, { onConflict: 'id' });
+          .update(updatePayload)
+          .eq('id', id)
+          .select();
 
-        if (upsertErr) {
-          console.error("Supabase upsert error in /api/products:", upsertErr);
-          return res.status(500).json({ success: false, error: upsertErr.message });
+        if (updateErr) {
+          console.error("Supabase update error in /api/products:", updateErr);
+          return res.status(500).json({ success: false, error: updateErr.message });
+        }
+
+        // If product row didn't exist yet, insert with default name
+        if (!updatedRows || updatedRows.length === 0) {
+          const name = req.body?.name || DEFAULT_PRODUCTS[id]?.name || id;
+          await supabase.from('products').insert({
+            id,
+            name,
+            ...updatePayload,
+            category: req.body?.category || 'general',
+            department: req.body?.department || 'All Departments'
+          });
+        }
+
+        // Also update shared inventory table so both layers stay in sync
+        const invId = PRODUCT_INVENTORY_MAP[id];
+        if (invId) {
+          const statusPayload = JSON.stringify({
+            price: numPrice,
+            originalPrice: numOrig != null ? numOrig : undefined,
+            stock: numStock != null ? numStock : undefined,
+            updatedAt: new Date().toISOString()
+          });
+          await supabase.from('inventory').update({
+            current: numStock != null ? numStock : 0,
+            min_threshold: numPrice,
+            status: statusPayload,
+            updated_at: new Date().toISOString()
+          }).eq('id', invId).catch(() => {});
         }
       } catch (err) {
         console.error("Error in /api/products update:", err);
