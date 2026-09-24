@@ -127,13 +127,14 @@ function initRazorpayClient(keyId = currentRazorpayKeyId, keySecret = currentRaz
 }
 initRazorpayClient();
 
-const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://mydctdkrfiwsmfouqkqj.supabase.co';
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || 'sb_secret_OL0QZBvdMq7HiZ5WKt4lxA_9c-ipkY8';
 
 let supabaseClient = null;
 if (supabaseUrl && supabaseKey) {
   try {
     supabaseClient = createClient(supabaseUrl, supabaseKey);
+    console.log('[Backend] Supabase Client Connected to:', supabaseUrl);
   } catch (err) {
     console.warn('[Backend] Supabase client initialization notice:', err.message);
   }
@@ -560,13 +561,17 @@ app.get('/api/products', async (req, res) => {
   return res.json({ success: true, products: serverProducts });
 });
 
-// PUT /api/products/:id - Updates product price and stock
+// PUT /api/products & PUT /api/products/:id - Updates product price and stock
 app.put(
-  '/api/products/:id',
+  ['/api/products', '/api/products/:id'],
   async (req, res) => {
     try {
-      const { id } = req.params;
+      const id = req.params?.id || req.body?.id || req.query?.id;
       const cleanId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 50);
+
+      if (!cleanId) {
+        return res.status(400).json({ success: false, error: 'Product id is required.' });
+      }
 
       const { price, originalPrice, stock } = req.body || {};
 

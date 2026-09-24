@@ -464,7 +464,7 @@ export const fetchUserOrdersFromSupabase = async ({ uid = '', phone = '', orderI
  * Fetch all orders from Supabase (Reserved for Authenticated Staff Console)
  */
 export const fetchOrdersFromSupabase = async () => {
-  const client = getSupabase();
+  const client = getSupabaseAdmin() || getSupabase();
   if (!client) return null;
 
   try {
@@ -790,12 +790,14 @@ export const updateProductInSupabase = async (productId, priceOrObj, origPrice, 
   // 2. Also call backend / serverless API (uses service key to bypass RLS)
   try {
     const adminToken = sessionStorage.getItem('cu_auth_token') || localStorage.getItem('cu_auth_token') || 'df0c70eddc5e7210cd7fbc8e3c61d3f8ccb4ba9db8a545aeb8404d521f37afb4';
-    const rawBaseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
-    const baseUrl = rawBaseUrl.includes('supabase.co') || rawBaseUrl.includes('localhost:5000') ? '' : rawBaseUrl;
+    const rawBaseUrl = (import.meta.env?.VITE_API_URL || 'https://cu-store.onrender.com').trim().replace(/\/+$/, '');
+    const baseUrl = rawBaseUrl.includes('supabase.co') || rawBaseUrl.includes('localhost:5000') ? 'https://cu-store.onrender.com' : rawBaseUrl;
     const endpoints = [
-      '/api/products',
-      baseUrl ? `${baseUrl}/api/products` : null
-    ].filter(Boolean);
+      `${baseUrl}/api/products/${encodeURIComponent(productId)}`,
+      `${baseUrl}/api/products`,
+      `/api/products/${encodeURIComponent(productId)}`,
+      '/api/products'
+    ];
 
     for (const ep of endpoints) {
       try {
