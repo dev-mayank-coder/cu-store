@@ -18,6 +18,20 @@ import { useProducts } from './ProductContext';
 
 const CartContext = createContext(null);
 
+export const getSafeApiBaseUrl = () => {
+  try {
+    const envUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+    if (!envUrl) return '';
+    if (envUrl.includes('supabase.co')) return '';
+    if (typeof window !== 'undefined' && !window.location.hostname.includes('localhost') && envUrl.includes('localhost')) {
+      return '';
+    }
+    return envUrl;
+  } catch {
+    return '';
+  }
+};
+
 // Function to extract the exact university block code:
 // - Zakir A -> 'A'  => CU-A-00000
 // - Zakir B -> 'B'  => CU-B-00000
@@ -289,7 +303,7 @@ export function CartProvider({ children }) {
 
     // 2. Query backend API directly by Order ID
     try {
-      const baseUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+      const baseUrl = getSafeApiBaseUrl();
       const res = await fetch(`${baseUrl}/api/orders/${clean}`);
       if (res.ok) {
         const data = await res.json();
@@ -362,7 +376,7 @@ export function CartProvider({ children }) {
       let userOrders = null;
       if (currentUid || currentPhone.length === 10) {
         try {
-          const baseUrl = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+          const baseUrl = getSafeApiBaseUrl();
           const queryParams = new URLSearchParams();
           if (currentUid) queryParams.append('uid', currentUid);
           if (currentPhone.length === 10) queryParams.append('phone', currentPhone);
@@ -512,7 +526,7 @@ export function CartProvider({ children }) {
 
   // Periodic Live Sync with Backend API (Orders & Storefront Announcements)
   useEffect(() => {
-    const baseUrl = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+    const baseUrl = getSafeApiBaseUrl();
 
     const syncWithBackend = async () => {
       // 1. Sync Storefront Settings & Announcements
