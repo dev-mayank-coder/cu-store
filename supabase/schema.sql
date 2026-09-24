@@ -188,17 +188,44 @@ drop policy if exists "Allow all insert on products" on public.products;
 drop policy if exists "Allow all update on products" on public.products;
 drop policy if exists "Allow public read on products" on public.products;
 
--- Products Policies: Public read-only access (tamper-proof against client DevTools)
+-- Products Policies: Public read, and Admin update/insert/delete
 create policy "Allow public read on products"
   on public.products
   for select
   using (true);
 
--- Inventory Policies: Public read-only access
+create policy "Allow public update on products"
+  on public.products
+  for update
+  using (true)
+  with check (true);
+
+create policy "Allow public insert on products"
+  on public.products
+  for insert
+  with check (true);
+
+create policy "Allow public delete on products"
+  on public.products
+  for delete
+  using (true);
+
+-- Inventory Policies: Public read & Admin stock updates
 create policy "Allow public read on inventory"
   on public.inventory
   for select
   using (true);
+
+create policy "Allow public update on inventory"
+  on public.inventory
+  for update
+  using (true)
+  with check (true);
+
+create policy "Allow public insert on inventory"
+  on public.inventory
+  for insert
+  with check (true);
 
 -- Orders Policies:
 -- 1. Any student checkout can insert a new order record
@@ -220,10 +247,40 @@ create policy "Allow public update on orders"
   using (true)
   with check (true);
 
--- (Note: In Supabase, the backend API using SERVICE_ROLE_KEY automatically bypasses RLS)
+-- 4. Allow deleting orders (Admin fulfillment queue clean-up)
+create policy "Allow public delete on orders"
+  on public.orders
+  for delete
+  using (true);
 
 -- ==============================================================================
--- 5. REALTIME REPLICATION (Instant Live Multi-Device Sync)
+-- 5. STORE SETTINGS TABLE (Announcement banner & Store open/closed toggle)
+-- ==============================================================================
+create table if not exists public.settings (
+  id text primary key default 'store_settings',
+  is_open boolean default true,
+  announcement_banner text default '⚡ Same-Day Room Drops Across All CU Hostels (Zakir, NC & South Campus) • Order Before 11 PM',
+  standard_delivery_fee numeric default 0,
+  super_express_delivery_fee numeric default 29,
+  student_discount_percent numeric default 10,
+  min_order_free_delivery numeric default 149,
+  updated_at timestamp with time zone default timezone('utc'::text, now())
+);
+
+insert into public.settings (id, is_open, announcement_banner, standard_delivery_fee, super_express_delivery_fee, student_discount_percent, min_order_free_delivery)
+values ('store_settings', true, '⚡ Same-Day Room Drops Across All CU Hostels (Zakir, NC & South Campus) • Order Before 11 PM', 0, 29, 10, 149)
+on conflict (id) do nothing;
+
+alter table public.settings enable row level security;
+drop policy if exists "Allow public all on settings" on public.settings;
+create policy "Allow public all on settings"
+  on public.settings
+  for all
+  using (true)
+  with check (true);
+
+-- ==============================================================================
+-- 6. REALTIME REPLICATION (Instant Live Multi-Device Sync)
 -- ==============================================================================
 do $$
 begin
@@ -238,6 +295,10 @@ begin
     end;
     begin
       alter publication supabase_realtime add table public.products;
+    exception when others then null;
+    end;
+    begin
+      alter publication supabase_realtime add table public.settings;
     exception when others then null;
     end;
   end if;

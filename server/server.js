@@ -540,23 +540,19 @@ function saveLocalProducts() {
 
 // GET /api/products - Returns live product prices and stock from database or local store
 app.get('/api/products', async (req, res) => {
-  // Pull from Supabase only if serverProducts does not have the product yet
+  // Always pull live product prices from Supabase
   if (supabaseClient) {
     try {
       const { data: prodData, error: prodErr } = await supabaseClient.from('products').select('*').limit(50);
       if (!prodErr && Array.isArray(prodData) && prodData.length > 0) {
-        let hasNew = false;
         prodData.forEach(p => {
-          if (!serverProducts[p.id]) {
-            serverProducts[p.id] = {
-              price: Number(p.price),
-              originalPrice: p.original_price != null ? Number(p.original_price) : undefined,
-              stock: Number(p.stock)
-            };
-            hasNew = true;
-          }
+          serverProducts[p.id] = {
+            price: Number(p.price),
+            originalPrice: p.original_price != null ? Number(p.original_price) : undefined,
+            stock: Number(p.stock)
+          };
         });
-        if (hasNew) saveLocalProducts();
+        saveLocalProducts();
       }
     } catch { /* ignore */ }
   }
@@ -921,7 +917,25 @@ app.all('/api/gateway', async (req, res, next) => {
 });
 
 // GET /api/admin/orders & GET /api/orders
-app.get(['/api/admin/orders', '/api/orders'], (req, res) => {
+app.get(['/api/admin/orders', '/api/orders'], async (req, res) => {
+  if (supabaseClient) {
+    try {
+      const { data: dbOrders, error: dbErr } = await supabaseClient
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(150);
+
+      if (!dbErr && Array.isArray(dbOrders) && dbOrders.length > 0) {
+        const normDb = dbOrders.map(normalizeOrderFromDb).filter(Boolean);
+        const dbIds = new Set(normDb.map(o => o.id));
+        const localOnly = (serverOrders || []).filter(o => o && o.id && !dbIds.has(o.id));
+        serverOrders = [...normDb, ...localOnly];
+        saveLocalOrders();
+      }
+    } catch { /* ignore */ }
+  }
+
   const validOrders = (serverOrders || []).filter(o => {
     if (!o || !o.id) return false;
     const id = String(o.id);

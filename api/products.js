@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'your_supabase_service_role_key_here';
 
 const DEFAULT_PRODUCTS = {
   'cu-file-hardbound-gold': { price: 40, originalPrice: 60, stock: 150 },
@@ -14,8 +14,8 @@ const DEFAULT_PRODUCTS = {
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-key');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -27,7 +27,9 @@ export default async function handler(req, res) {
       supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false }
       });
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn("Could not create Supabase client in /api/products:", err.message);
+    }
   }
 
   if (req.method === 'GET') {
@@ -44,30 +46,60 @@ export default async function handler(req, res) {
             };
           });
         }
-      } catch { /* ignore */ }
+      } catch (err) {
+        console.warn("Error querying products in /api/products:", err.message);
+      }
     }
     return res.status(200).json({ success: true, products });
   }
 
-  if (req.method === 'PUT') {
-    const { id, price, originalPrice, stock } = req.body || {};
+  if (req.method === 'PUT' || req.method === 'POST') {
+    const id = req.body?.id || req.query?.id;
+    const { price, originalPrice, stock } = req.body || {};
+    
     if (!id || price === undefined) {
       return res.status(400).json({ success: false, error: 'Product id and price required' });
     }
 
+    const numPrice = Number(price);
+    const numOrig = originalPrice != null ? Number(originalPrice) : null;
+    const numStock = stock != null ? Number(stock) : null;
+
     if (supabase) {
       try {
-        await supabase.from('products').upsert({
+        const updatePayload = {
           id,
-          price: Number(price),
-          original_price: originalPrice != null ? Number(originalPrice) : null,
-          stock: Number(stock || 0),
+          price: numPrice,
+          original_price: numOrig,
           updated_at: new Date().toISOString()
-        });
-      } catch { /* ignore */ }
+        };
+        if (numStock !== null) {
+          updatePayload.stock = numStock;
+        }
+
+        const { error: upsertErr } = await supabase
+          .from('products')
+          .upsert(updatePayload, { onConflict: 'id' });
+
+        if (upsertErr) {
+          console.error("Supabase upsert error in /api/products:", upsertErr);
+          return res.status(500).json({ success: false, error: upsertErr.message });
+        }
+      } catch (err) {
+        console.error("Error in /api/products update:", err);
+        return res.status(500).json({ success: false, error: err.message });
+      }
     }
 
-    return res.status(200).json({ success: true, id, price, originalPrice, stock });
+    return res.status(200).json({
+      success: true,
+      product: {
+        id,
+        price: numPrice,
+        originalPrice: numOrig,
+        stock: numStock
+      }
+    });
   }
 
   return res.status(405).json({ success: false, error: 'Method Not Allowed' });
