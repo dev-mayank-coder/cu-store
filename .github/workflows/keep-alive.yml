@@ -1,0 +1,28 @@
+name: Render Backend Keep-Alive
+
+on:
+  schedule:
+    # Run every 5 minutes (Render sleeps after 15 minutes of inactivity)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-backend:
+    name: Ping Render Health Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Ping CU Store API Health Endpoint
+        run: |
+          echo "Pinging https://cu-store.onrender.com/api/health..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -m 30 "https://cu-store.onrender.com/api/health" || echo "FAILED")
+          echo "Response HTTP Status: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 400 ]; then
+            echo "Backend is warm and healthy (Status $HTTP_STATUS)."
+          else
+            echo "Initial ping status was $HTTP_STATUS. Retrying in 5 seconds to warm cold container..."
+            sleep 5
+            RETRY_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -m 45 "https://cu-store.onrender.com/api/health" || echo "FAILED")
+            echo "Retry HTTP Status: $RETRY_STATUS"
+          fi
