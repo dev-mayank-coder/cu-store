@@ -3,6 +3,17 @@
  * Official Razorpay Standard Checkout & Verification Client
  */
 
+const fetchWithTimeout = async (url, options = {}, timeoutMs = 12000) => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 export const getApiBaseUrl = () => {
   try {
     const envUrl = import.meta.env?.VITE_API_URL;
@@ -21,11 +32,10 @@ export const getApiBaseUrl = () => {
 export async function checkBackendHealth() {
   const baseUrl = getApiBaseUrl();
   try {
-    const res = await fetch(`${baseUrl}/api/health`, {
+    const res = await fetchWithTimeout(`${baseUrl}/api/health`, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(3000)
-    });
+      headers: { 'Accept': 'application/json' }
+    }, 3000);
     if (res.ok) {
       const data = await res.json();
       return { online: true, ...data };
@@ -54,19 +64,18 @@ export async function createRazorpayOrderApi({ amount, items, deliverySlot, rece
   };
 
   try {
-    let res = await fetch(`${baseUrl}/api/create-order`, {
+    let res = await fetchWithTimeout(`${baseUrl}/api/create-order`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(12000)
-    });
+      body: JSON.stringify(payload)
+    }, 12000);
 
     if (res.status === 404) {
       // Fallback to alias if /api/create-order not found
-      res = await fetch(`${baseUrl}/api/create-razorpay-order`, {
+      res = await fetchWithTimeout(`${baseUrl}/api/create-razorpay-order`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -115,41 +124,35 @@ export async function verifyRazorpayPaymentApi({
   razorpay_signature
 }) {
   const baseUrl = getApiBaseUrl();
-  try {
-    const res = await fetch(`${baseUrl}/api/verify-payment`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature
-      }),
-      signal: AbortSignal.timeout(12000)
-    });
+  const body = JSON.stringify({ razorpay_order_id, razorpay_payment_id, razorpay_signature });
+  let lastError = 'Unable to verify payment with server.';
 
-    const data = await res.json().catch(() => ({}));
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const res = await fetchWithTimeout(`${baseUrl}/api/verify-payment`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body
+      }, 12000);
+      const data = await res.json().catch(() => ({}));
 
-    if (res.ok && data.success && data.verified) {
-      return {
-        verified: true,
-        paymentId: data.paymentId || data.payment_id || razorpay_payment_id,
-        orderId: data.orderId || data.order_id || razorpay_order_id,
-        mode: data.mode || 'production'
-      };
+      if (res.ok && data.success && data.verified) {
+        return {
+          verified: true,
+          paymentId: data.paymentId || data.payment_id || razorpay_payment_id,
+          orderId: data.orderId || data.order_id || razorpay_order_id,
+          mode: data.mode || 'production'
+        };
+      }
+
+      lastError = data.error || 'Payment signature verification failed. Please contact support if debited.';
+      if (res.status >= 400 && res.status < 500) break;
+    } catch (err) {
+      lastError = 'Unable to verify payment with server: ' + err.message;
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
     }
-
-    return {
-      verified: false,
-      error: data.error || 'Payment signature verification failed. Please contact support if debited.'
-    };
-  } catch (err) {
-    console.error('[CU Store] Payment verification network error:', err.message);
-    return {
-      verified: false,
-      error: 'Unable to verify payment with server: ' + err.message
-    };
   }
+
+  return { verified: false, error: lastError };
 }
