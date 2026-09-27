@@ -156,3 +156,23 @@ export async function verifyRazorpayPaymentApi({
 
   return { verified: false, error: lastError };
 }
+
+/**
+ * Check payment status of an order directly via backend (handles mobile app switch / LMK tab reload)
+ */
+export async function checkOrderStatusApi(orderId) {
+  if (!orderId) return { success: false, paid: false };
+  const baseUrl = getApiBaseUrl();
+  try {
+    const res = await fetchWithTimeout(`${baseUrl}/api/check-order-status?order_id=${encodeURIComponent(orderId)}`, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' }
+    }, 6000);
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn('[CU Store] checkOrderStatusApi error:', err.message);
+  }
+  return { success: false, paid: false };
+}

@@ -446,8 +446,6 @@ export function CartProvider({ children }) {
     setOrders([]);
     try {
       localStorage.removeItem('cu_orders_v5');
-      localStorage.removeItem('cu_orders_v4');
-      localStorage.removeItem('cu_orders');
     } catch { /* ignore */ }
     if (isSupabaseConfigured()) {
       await clearAllOrdersInSupabase();
@@ -696,37 +694,40 @@ export function CartProvider({ children }) {
   const placeOrder = (paymentDetails = {}) => {
     const now = new Date();
     const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const hostelName = deliveryInfo.hostel || "NC 3";
-    const orderId = generateOrderId(hostelName);
+    const info = paymentDetails.deliveryInfo || deliveryInfo;
+    const hostelName = info.hostel || "NC 3";
+    const orderId = paymentDetails.cuOrderId || generateOrderId(hostelName);
 
-    const orderItems = cart.length > 0 ? [...cart] : [
-      {
-        id: "cu-file-hardbound-gold",
-        name: "Practical File",
-        price: 40,
-        originalPrice: 60,
-        quantity: 1,
-        image: "/assets/products/practical-file.png",
-        aspectRatio: "3:4"
-      }
-    ];
+    const orderItems = (paymentDetails.items && paymentDetails.items.length > 0)
+      ? paymentDetails.items
+      : (cart.length > 0 ? [...cart] : [
+          {
+            id: "cu-file-hardbound-gold",
+            name: "Practical File",
+            price: 40,
+            originalPrice: 60,
+            quantity: 1,
+            image: "/assets/products/practical-file.png",
+            aspectRatio: "3:4"
+          }
+        ]);
 
-    const isSuperExpress = (deliveryInfo.deliverySlot || '').toLowerCase().includes('super') || (deliveryInfo.deliverySlot || '').toLowerCase().includes('express');
+    const isSuperExpress = (info.deliverySlot || '').toLowerCase().includes('super') || (info.deliverySlot || '').toLowerCase().includes('express');
     const slotFee = isSuperExpress ? 10 : 0;
-    const sub = getSubtotal() || 40;
-    const orderTotal = sub + slotFee;
+    const sub = paymentDetails.subtotal ?? (getSubtotal() || 40);
+    const orderTotal = paymentDetails.totalAmount ?? (sub + slotFee);
 
     const newOrder = {
       id: orderId,
       date: `Today, ${timeString}`,
       createdAt: now.toISOString(),
       customer: {
-        name: (deliveryInfo.studentName || '').trim() || "CU Student",
-        uid: (deliveryInfo.uid || '').trim(),
-        phone: (deliveryInfo.whatsapp || '').trim(),
+        name: (info.studentName || '').trim() || "CU Student",
+        uid: (info.uid || '').trim(),
+        phone: (info.whatsapp || '').trim(),
         hostel: hostelName,
-        room: (deliveryInfo.roomNumber || '').trim(),
-        notes: (deliveryInfo.deliveryNotes || '').trim()
+        room: (info.roomNumber || '').trim(),
+        notes: (info.deliveryNotes || '').trim()
       },
       items: orderItems,
       subtotal: sub,
@@ -741,7 +742,12 @@ export function CartProvider({ children }) {
       assignedRunner: hostelName.toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)"
     };
 
-    setOrders(prev => [newOrder, ...prev]);
+    setOrders(prev => {
+      if (prev.some(o => o.id === orderId || (paymentDetails.paymentId && o.paymentId === paymentDetails.paymentId))) {
+        return prev;
+      }
+      return [newOrder, ...prev];
+    });
     registerMyOrderId(orderId);
     clearCart();
 

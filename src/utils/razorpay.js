@@ -79,6 +79,7 @@ export const openRazorpayCheckout = async ({
   hostel = "NC 3",
   room = "404",
   uid = "21BCS10452",
+  onOrderCreated,
   onSuccess,
   onFailure,
   onDismiss
@@ -115,6 +116,7 @@ export const openRazorpayCheckout = async ({
   }
 
   const orderId = orderRes.order_id || orderRes.orderId;
+  if (onOrderCreated) onOrderCreated(orderId);
   const keyId = orderRes.keyId || getRazorpayKey();
 
   const cleanPhone = (customerPhone || "9123456789").replace(/[^0-9]/g, "");

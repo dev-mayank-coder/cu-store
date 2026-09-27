@@ -337,14 +337,9 @@ async function handleCreateOrder(req, res) {
   }
 }
 
-// Register both POST /api/create-order and /api/create-razorpay-order
+// Register POST /api/create-order (and alias /api/create-razorpay-order)
 app.post(
-  '/api/create-order',
-  rateLimiter({ windowMs: 60000, maxRequests: 30, message: 'Too many order requests.' }),
-  handleCreateOrder
-);
-app.post(
-  '/api/create-razorpay-order',
+  ['/api/create-order', '/api/create-razorpay-order'],
   rateLimiter({ windowMs: 60000, maxRequests: 30, message: 'Too many order requests.' }),
   handleCreateOrder
 );
@@ -430,6 +425,53 @@ app.post(
     }
   }
 );
+
+// GET /api/check-order-status - Query Razorpay API directly for order payment status (recovers mobile tab evictions)
+app.get('/api/check-order-status', async (req, res) => {
+  try {
+    const orderId = (req.query.order_id || '').trim();
+    if (!orderId) {
+      return res.status(400).json({ success: false, paid: false, error: 'Missing order_id' });
+    }
+
+    const keyId = (process.env.RAZORPAY_KEY_ID || currentRazorpayKeyId || '').trim();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || currentRazorpayKeySecret || '').trim();
+
+    if (!keyId || !keySecret) {
+      return res.status(500).json({ success: false, paid: false, error: 'Razorpay keys not configured on server' });
+    }
+
+    const authHeader = 'Basic ' + Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+    const rzpRes = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}/payments`, {
+      headers: { Authorization: authHeader },
+      signal: AbortSignal.timeout(6000)
+    });
+
+    if (!rzpRes.ok) {
+      return res.json({ success: true, paid: false });
+    }
+
+    const data = await rzpRes.json();
+    const payments = Array.isArray(data.items) ? data.items : [];
+    const successfulPayment = payments.find(p => p.status === 'captured' || p.status === 'authorized');
+
+    if (successfulPayment) {
+      return res.json({
+        success: true,
+        paid: true,
+        paymentId: successfulPayment.id,
+        orderId: orderId,
+        method: successfulPayment.method || 'UPI',
+        status: successfulPayment.status
+      });
+    }
+
+    return res.json({ success: true, paid: false });
+  } catch (err) {
+    console.error('[Backend] check-order-status error:', err.message);
+    return res.status(500).json({ success: false, paid: false, error: err.message });
+  }
+});
 
 // POST /api/webhook - Razorpay Webhook with HMAC signature verification
 app.post('/api/webhook', (req, res) => {

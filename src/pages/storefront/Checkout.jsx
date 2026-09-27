@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { 
   ShieldCheck, Truck, ArrowLeft, Loader2, CreditCard, QrCode, Smartphone, AlertCircle 
 } from 'lucide-react';
-import { useCart } from '../../context/CartContext';
+import { useCart, generateOrderId } from '../../context/CartContext';
 import { CU_HOSTELS, HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 import { openRazorpayCheckout } from '../../utils/razorpay';
+import { verifyRazorpayPaymentApi, checkOrderStatusApi } from '../../utils/api';
 import confetti from 'canvas-confetti';
 
 const DELIVERY_SLOTS = [
@@ -39,10 +40,106 @@ export default function Checkout() {
     storeSettings
   } = useCart();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const isStoreOpen = storeSettings?.isOpen !== false;
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRecovering, setIsRecovering] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+
+  // Recovery: Inspect URL params from Razorpay redirect or pending checkout from mobile tab reload
+  useEffect(() => {
+    let active = true;
+
+    async function checkPendingPayment() {
+      const redirectPaymentId = searchParams.get('razorpay_payment_id');
+      const redirectOrderId = searchParams.get('razorpay_order_id');
+      const redirectSignature = searchParams.get('razorpay_signature');
+
+      // 1. Direct redirect with Razorpay parameters
+      if (redirectPaymentId && redirectOrderId) {
+        setIsRecovering(true);
+        try {
+          const verifyRes = await verifyRazorpayPaymentApi({
+            razorpay_order_id: redirectOrderId,
+            razorpay_payment_id: redirectPaymentId,
+            razorpay_signature: redirectSignature
+          });
+
+          if (verifyRes.verified && active) {
+            let pending = null;
+            try {
+              const saved = localStorage.getItem('cu_pending_checkout');
+              if (saved) pending = JSON.parse(saved);
+            } catch { /* ignore */ }
+
+            const newOrder = placeOrder({
+              paymentId: redirectPaymentId,
+              orderId: redirectOrderId,
+              method: 'Razorpay (Mobile Redirect)',
+              paymentStatus: 'Paid',
+              items: pending?.cart,
+              deliveryInfo: pending?.deliveryInfo,
+              cuOrderId: pending?.cuOrderId,
+              subtotal: pending?.subtotal,
+              totalAmount: pending?.total
+            });
+
+            localStorage.removeItem('cu_pending_checkout');
+            try { confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch { /* ignore */ }
+            navigate(`/orders?success=${newOrder.id}`, { replace: true });
+            return;
+          } else if (active) {
+            setPaymentError(verifyRes.error || 'Payment signature verification failed.');
+          }
+        } catch (err) {
+          if (active) setPaymentError('Could not verify redirect payment: ' + err.message);
+        } finally {
+          if (active) setIsRecovering(false);
+        }
+      }
+
+      // 2. Android LMK reload check (tab was evicted during external UPI app session)
+      try {
+        const saved = localStorage.getItem('cu_pending_checkout');
+        if (saved) {
+          const pending = JSON.parse(saved);
+          const age = Date.now() - (pending.timestamp || 0);
+          if (age < 15 * 60 * 1000 && pending.razorpayOrderId) {
+            setIsRecovering(true);
+            const statusRes = await checkOrderStatusApi(pending.razorpayOrderId);
+            if (statusRes.paid && active) {
+              const newOrder = placeOrder({
+                paymentId: statusRes.paymentId,
+                orderId: pending.razorpayOrderId,
+                method: statusRes.method ? `Razorpay (${statusRes.method.toUpperCase()})` : 'UPI (Auto-Recovered)',
+                paymentStatus: 'Paid',
+                items: pending.cart,
+                deliveryInfo: pending.deliveryInfo,
+                cuOrderId: pending.cuOrderId,
+                subtotal: pending.subtotal,
+                totalAmount: pending.total
+              });
+
+              localStorage.removeItem('cu_pending_checkout');
+              try { confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch { /* ignore */ }
+              navigate(`/orders?success=${newOrder.id}`, { replace: true });
+              return;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Pending order recovery failed:', err);
+      } finally {
+        if (active) setIsRecovering(false);
+      }
+    }
+
+    checkPendingPayment();
+    return () => {
+      active = false;
+    };
+  }, [searchParams, placeOrder, navigate]);
 
   // Ensure default slot is regular delivery if not selected or legacy slot
   const currentSlotId = (deliveryInfo.deliverySlot || '').toLowerCase().includes('super') || (deliveryInfo.deliverySlot || '').toLowerCase().includes('express') 
@@ -51,6 +148,20 @@ export default function Checkout() {
   const deliveryFee = currentSlotId === 'super-express' ? 10 : 0;
   const subtotal = getSubtotal();
   const total = subtotal + deliveryFee;
+
+  if (isRecovering) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-24 text-center space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-400">
+          <Loader2 className="w-8 h-8 animate-spin" />
+        </div>
+        <h2 className="text-2xl font-bold text-white">Verifying payment with bank...</h2>
+        <p className="text-slate-400 text-xs sm:text-sm">
+          Please wait while we confirm your transaction and schedule your hostel room drop.
+        </p>
+      </div>
+    );
+  }
 
   if (cart.length === 0) {
     return (
@@ -82,6 +193,21 @@ export default function Checkout() {
 
     setPaymentError('');
     setIsSubmitting(true);
+
+    const pendingCuOrderId = generateOrderId(deliveryInfo.hostel);
+    const snapshot = {
+      cuOrderId: pendingCuOrderId,
+      cart: [...cart],
+      deliveryInfo: { ...deliveryInfo },
+      subtotal,
+      deliveryFee,
+      total,
+      timestamp: Date.now()
+    };
+    try {
+      localStorage.setItem('cu_pending_checkout', JSON.stringify(snapshot));
+    } catch { /* ignore */ }
+
     await openRazorpayCheckout({
       amount: total,
       items: cart.map(item => ({ id: item.id, quantity: item.quantity, price: item.price })),
@@ -91,9 +217,16 @@ export default function Checkout() {
       hostel: deliveryInfo.hostel,
       room: deliveryInfo.roomNumber,
       uid: deliveryInfo.uid,
+      onOrderCreated: (orderId) => {
+        try {
+          snapshot.razorpayOrderId = orderId;
+          localStorage.setItem('cu_pending_checkout', JSON.stringify(snapshot));
+        } catch { /* ignore */ }
+      },
       onSuccess: (paymentDetails) => {
         setPaymentError('');
         setIsSubmitting(false);
+        localStorage.removeItem('cu_pending_checkout');
         try {
           confetti({
             particleCount: 80,
@@ -102,7 +235,14 @@ export default function Checkout() {
           });
         } catch { /* ignore */ }
 
-        const newOrder = placeOrder(paymentDetails);
+        const newOrder = placeOrder({
+          ...paymentDetails,
+          cuOrderId: pendingCuOrderId,
+          items: snapshot.cart,
+          deliveryInfo: snapshot.deliveryInfo,
+          subtotal: snapshot.subtotal,
+          totalAmount: snapshot.total
+        });
         navigate(`/orders?success=${newOrder.id}`);
       },
       onFailure: (error) => {
