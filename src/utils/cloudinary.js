@@ -11,7 +11,7 @@
  */
 export const CLOUDINARY_ASSETS = {
   // Official Hardbound Practical File
-  practicalFile: 'https://res.cloudinary.com/k3vvwvyx/image/upload/f_auto,q_auto/Picsart_26-09-20_01-17-34-446',
+  practicalFile: 'https://res.cloudinary.com/k3vvwvyx/image/upload/w_800,q_auto,f_auto/v1790629035/Gemini_Generated_Image_anzn3lanzn3lanzn_1.jpg',
   // Blank A4 12 Sheets Emergency Pack
   paper12: 'https://res.cloudinary.com/k3vvwvyx/image/upload/f_auto,q_auto/12',
   // Blank A4 50 Sheets Standard Pack

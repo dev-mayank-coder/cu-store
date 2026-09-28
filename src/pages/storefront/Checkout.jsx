@@ -4,9 +4,9 @@ import {
   ShieldCheck, Truck, ArrowLeft, Loader2, CreditCard, QrCode, Smartphone, AlertCircle 
 } from 'lucide-react';
 import { useCart, generateOrderId } from '../../context/CartContext';
-import { CU_HOSTELS, HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
-import { openRazorpayCheckout } from '../../utils/razorpay';
-import { verifyRazorpayPaymentApi, checkOrderStatusApi } from '../../utils/api';
+import { CU_HOSTELS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
+import { openRazorpayCheckout, loadRazorpayScript } from '../../utils/razorpay';
+import { verifyRazorpayPaymentApi, checkOrderStatusApi, prewarmBackend } from '../../utils/api';
 import confetti from 'canvas-confetti';
 
 const DELIVERY_SLOTS = [
@@ -46,6 +46,12 @@ export default function Checkout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+
+  // Pre-warm backend and Razorpay SDK connection on checkout mount
+  useEffect(() => {
+    loadRazorpayScript();
+    prewarmBackend();
+  }, []);
 
   // Recovery: Inspect URL params from Razorpay redirect or pending checkout from mobile tab reload
   useEffect(() => {
@@ -553,12 +559,6 @@ export default function Checkout() {
                   >
                     <span>Join WhatsApp Community</span>
                   </a>
-                  <a
-                    href={`tel:${HELPLINE_NUMBERS[0].phone}`}
-                    className="text-[11px] font-mono text-slate-300 hover:text-white"
-                  >
-                    Helpline: {HELPLINE_NUMBERS[0].phone}
-                  </a>
                 </div>
               </div>
             )}
@@ -567,18 +567,23 @@ export default function Checkout() {
             <button
               type="submit"
               disabled={isSubmitting || !isStoreOpen}
-              className={`w-full py-4 rounded-2xl font-black text-sm shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 min-h-[52px] ${
+              className={`relative overflow-hidden group w-full py-4 rounded-2xl font-black text-sm shadow-xl active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 min-h-[52px] ${
                 isStoreOpen 
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
+                  ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 shadow-emerald-500/25 hover:shadow-[0_0_35px_rgba(16,185,129,0.35)] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
                   : 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-80'
               }`}
             >
+              {/* Shimmer light sweep */}
+              {isStoreOpen && !isSubmitting && (
+                <span className="absolute inset-0 w-1/2 h-full bg-white/20 skew-x-[-25deg] pointer-events-none -translate-x-full group-hover:translate-x-[300%] transition-transform duration-1000 ease-out" />
+              )}
+
               {!isStoreOpen ? (
                 <span>Store Currently Paused (Orders Closed)</span>
               ) : isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin text-slate-950" />
-                  <span>Opening Razorpay Gateway...</span>
+                  <span className="tracking-wide">Launching Razorpay Secure Window...</span>
                 </>
               ) : (
                 <>

@@ -23,8 +23,24 @@ export const getApiBaseUrl = () => {
   } catch {
     /* ignore */
   }
-  return '';
+  return 'https://cu-store.onrender.com';
 };
+
+/**
+ * Pre-warm backend connection (fire-and-forget, primes TLS/HTTP2 pool)
+ */
+export function prewarmBackend() {
+  try {
+    const baseUrl = getApiBaseUrl();
+    fetch(`${baseUrl}/api/health`, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(3500)
+    }).catch(() => {});
+  } catch {
+    /* ignore */
+  }
+}
 
 /**
  * Check backend health status
@@ -71,7 +87,7 @@ export async function createRazorpayOrderApi({ amount, items, deliverySlot, rece
         'Accept': 'application/json'
       },
       body: JSON.stringify(payload)
-    }, 12000);
+    }, 4500);
 
     if (res.status === 404) {
       // Fallback to alias if /api/create-order not found
@@ -81,9 +97,8 @@ export async function createRazorpayOrderApi({ amount, items, deliverySlot, rece
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(12000)
-      });
+        body: JSON.stringify(payload)
+      }, 4500);
     }
 
     const data = await res.json().catch(() => ({}));

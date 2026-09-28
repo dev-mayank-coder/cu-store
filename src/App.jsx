@@ -8,6 +8,7 @@ import Footer from './components/layout/Footer';
 import CartDrawer from './components/modals/CartDrawer';
 import PracticalFilesPage from './pages/storefront/PracticalFilesPage';
 import BlankA4SheetsPage from './pages/storefront/BlankA4SheetsPage';
+import ComingSoonPage from './pages/storefront/ComingSoonPage';
 import Checkout from './pages/storefront/Checkout';
 import Orders from './pages/storefront/Orders';
 import MobileBottomNav from './components/layout/MobileBottomNav';
@@ -28,6 +29,9 @@ export default function App() {
                   <Route path="/" element={<PracticalFilesPage />} />
                   <Route path="/practical-files" element={<PracticalFilesPage />} />
                   <Route path="/blank-a4-sheets" element={<BlankA4SheetsPage />} />
+                  <Route path="/printx" element={<ComingSoonPage type="printx" />} />
+                  <Route path="/PrintX" element={<Navigate to="/printx" replace />} />
+                  <Route path="/essentials" element={<ComingSoonPage type="essentials" />} />
                   <Route path="/orders" element={<Orders />} />
 
                   {/* Checkout */}

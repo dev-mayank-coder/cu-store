@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
-  AlertTriangle, Phone, MessageCircle, ExternalLink, 
+  AlertTriangle, MessageCircle, ExternalLink, 
   Clock, Package, Users, Eye, ArrowRight, ShieldAlert 
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
+import { WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 
 export default function StoreClosedAnnouncementModal() {
   const { storeSettings } = useCart();
@@ -64,7 +64,7 @@ export default function StoreClosedAnnouncementModal() {
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] border border-slate-700 transition-all cursor-pointer"
             >
               <AlertTriangle className="w-3 h-3 text-amber-400" />
-              <span>View Helplines & Notice</span>
+              <span>View Notice</span>
             </button>
           </div>
         </div>
@@ -137,58 +137,6 @@ export default function StoreClosedAnnouncementModal() {
           </a>
         </div>
 
-        {/* 3 Student Helpline Numbers Section */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-white uppercase tracking-wider">
-              <Phone className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Campus Student Helplines (Call or WhatsApp)</span>
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">Available for urgent inquiries</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {HELPLINE_NUMBERS.map((helpline, idx) => (
-              <div 
-                key={helpline.phone}
-                className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 hover:border-emerald-500/40 transition-all flex flex-col justify-between space-y-2.5"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase text-emerald-400 tracking-wider">
-                      {helpline.label || `Line ${idx + 1}`}
-                    </span>
-                    <span className="w-2 h-2 rounded-full bg-emerald-400/80" />
-                  </div>
-                  <p className="text-sm font-black text-white tracking-wide mt-1">
-                    {helpline.phone}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800/80">
-                  <a
-                    href={`tel:${helpline.phone}`}
-                    className="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-bold text-center border border-slate-700/80 flex items-center justify-center gap-1 transition-colors"
-                    title={`Call ${helpline.phone}`}
-                  >
-                    <Phone className="w-3 h-3 text-emerald-400" />
-                    <span>Call</span>
-                  </a>
-                  <a
-                    href={`https://wa.me/91${helpline.phone}?text=Hi%2C%20inquiry%20regarding%20Chandigarh%20University%20Stationery%20Store`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-[11px] font-bold text-center border border-emerald-500/30 flex items-center justify-center gap-1 transition-colors"
-                    title={`WhatsApp ${helpline.phone}`}
-                  >
-                    <MessageCircle className="w-3 h-3" />
-                    <span>Chat</span>
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
 
         {/* Navigation & Dismiss Actions */}
         <div className="pt-2 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">

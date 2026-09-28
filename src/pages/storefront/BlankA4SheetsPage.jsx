@@ -110,7 +110,6 @@ export default function BlankA4SheetsPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8 pt-3 sm:pt-6 pb-32 sm:pb-24">
-      
       {/* Top Header */}
       <div className="max-w-4xl mx-auto px-3.5 sm:px-6 text-center space-y-2.5 sm:space-y-3">
         <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-400 text-[11px] sm:text-xs font-bold">

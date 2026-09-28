@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
-  ShoppingBag, BookOpen, FileText, Truck, Sparkles, Users 
+  ShoppingBag, BookOpen, FileText, Printer, Package, Truck, Sparkles, Users 
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
@@ -14,6 +14,8 @@ export default function Navbar() {
 
   const isFilesActive = location.pathname === '/' || location.pathname === '/practical-files';
   const isSheetsActive = location.pathname === '/blank-a4-sheets';
+  const isPrintXActive = location.pathname === '/printx';
+  const isEssentialsActive = location.pathname === '/essentials';
   const isOrdersActive = location.pathname === '/orders';
 
   return (
@@ -99,6 +101,44 @@ export default function Navbar() {
           </Link>
 
           <Link
+            to="/printx"
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              isPrintXActive
+                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Printer className="w-4 h-4" />
+            <span>PrintX</span>
+            <span className={`text-[9px] uppercase px-1.5 py-0.2 rounded font-extrabold border ${
+              isPrintXActive 
+                ? 'bg-slate-950/20 text-slate-950 border-slate-950/20' 
+                : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+            }`}>
+              Soon
+            </span>
+          </Link>
+
+          <Link
+            to="/essentials"
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+              isEssentialsActive
+                ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Package className="w-4 h-4" />
+            <span>Essentials</span>
+            <span className={`text-[9px] uppercase px-1.5 py-0.2 rounded font-extrabold border ${
+              isEssentialsActive 
+                ? 'bg-slate-950/20 text-slate-950 border-slate-950/20' 
+                : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+            }`}>
+              Soon
+            </span>
+          </Link>
+
+          <Link
             to="/orders"
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
               isOrdersActive
@@ -119,7 +159,7 @@ export default function Navbar() {
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-emerald-400 font-bold text-xs transition-all shadow-sm"
-            title="Join Official Chandigarh University Student WhatsApp Community"
+            title="Join Chandigarh University Student WhatsApp Community"
           >
             <Users className="w-3.5 h-3.5" />
             <span>Community</span>

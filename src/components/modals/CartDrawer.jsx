@@ -5,7 +5,7 @@ import {
   Truck, Sparkles, MapPin, AlertCircle 
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { CU_HOSTELS, HELPLINE_NUMBERS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
+import { CU_HOSTELS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 import ProductImagePlaceholder from '../cards/ProductImagePlaceholder';
 
 export default function CartDrawer() {
@@ -314,12 +314,6 @@ export default function CartDrawer() {
                       className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 underline"
                     >
                       Join WhatsApp Community
-                    </a>
-                    <a
-                      href={`tel:${HELPLINE_NUMBERS[0].phone}`}
-                      className="text-[11px] text-slate-400 hover:text-white font-mono"
-                    >
-                      Call: {HELPLINE_NUMBERS[0].phone}
                     </a>
                   </div>
                 </div>
