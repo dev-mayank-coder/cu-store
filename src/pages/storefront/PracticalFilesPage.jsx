@@ -118,7 +118,7 @@ export default function PracticalFilesPage() {
                     className="mt-5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-slate-700/90 hover:border-emerald-500/50 text-[11px] font-bold text-slate-300 hover:text-emerald-300 transition-all cursor-pointer shadow-md active:scale-95"
                   >
                     <RotateCw className={`w-3.5 h-3.5 text-emerald-400 transition-transform duration-500 ${isBook3DRotated ? 'rotate-180' : ''}`} />
-                    <span>{isBook3DRotated ? 'Spine Angle (Tap for 3D View)' : '3D View • Tap to inspect spine'}</span>
+                    <span>{isBook3DRotated ? 'Reset to Front View' : '3D View • Tap to inspect spine'}</span>
                   </button>
                 </div>
               </div>

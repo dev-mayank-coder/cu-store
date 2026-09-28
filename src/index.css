@@ -153,13 +153,13 @@ html, body {
   margin: 0 auto;
   border-radius: 2px 4px 4px 2px;
   background: #f8fafc;
-  box-shadow: -10px 16px 28px rgba(0, 0, 0, 0.55), 0 0 25px rgba(16, 185, 129, 0.12);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.4), 0 0 20px rgba(16, 185, 129, 0.08);
   color: #2b2b2b;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
   will-change: transform;
-  /* Natural 18deg angle so spine & 3D notebook depth are prominently visible immediately */
-  transform: translate3d(0, 0, 0) rotate3d(0, 1, 0, 18deg);
+  /* Perfectly front-facing by default */
+  transform: translate3d(0, 0, 0) rotate3d(0, 1, 0, 0deg);
   transition: transform 0.5s cubic-bezier(0.25, 1, 0.5, 1), box-shadow 0.5s ease;
   cursor: pointer;
   user-select: none;
@@ -168,14 +168,14 @@ html, body {
 
 @media (hover: hover) and (pointer: fine) {
   .book-3d:hover {
-    transform: translate3d(0, 0, 0) rotate3d(0, 1, 0, 36deg);
-    box-shadow: -16px 22px 36px rgba(0, 0, 0, 0.65), 0 0 35px rgba(16, 185, 129, 0.2);
+    transform: translate3d(0, 0, 0) rotate3d(0, 1, 0, 35deg);
+    box-shadow: -15px 22px 35px rgba(0, 0, 0, 0.55), 0 0 30px rgba(16, 185, 129, 0.18);
   }
 }
 
 .book-3d.is-rotated {
-  transform: translate3d(0, 0, 0) rotate3d(0, 1, 0, 36deg);
-  box-shadow: -16px 22px 36px rgba(0, 0, 0, 0.65), 0 0 35px rgba(16, 185, 129, 0.2);
+  transform: translate3d(0, 0, 0) rotate3d(0, 1, 0, 35deg);
+  box-shadow: -15px 22px 35px rgba(0, 0, 0, 0.55), 0 0 30px rgba(16, 185, 129, 0.18);
 }
 
 .book-3d .front {
