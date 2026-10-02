@@ -12,7 +12,7 @@ const DEFAULT_PRODUCTS = {
   'cu-paper-250': { price: 175, originalPrice: 200, stock: 80, name: '250 A4 Sheets' },
   'cu-paper-500': { price: 329, originalPrice: 399, stock: 60, name: '500 A4 Sheets' },
   'cu-pen-hauser-xo': { price: 10, originalPrice: 10, stock: 250, name: 'Hauser XO Ball Pen' },
-  'cu-pen-elkos-10': { price: 10, originalPrice: 10, stock: 300, name: 'Elkos 10 Blue Pen' }
+  'cu-pen-elkos-10': { price: 10, originalPrice: 10, stock: 300, name: 'Elkos Blue Pen' }
 };
 
 const PRODUCT_INVENTORY_MAP = {

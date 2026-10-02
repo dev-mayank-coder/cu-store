@@ -320,25 +320,25 @@ export default function PracticalFilesPage() {
 
       {/* Campus Essentials & Exam Pens Section */}
       {essentialPens.length > 0 && (
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 space-y-4 pt-4 sm:pt-6">
-          <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 lg:px-8 space-y-3.5 sm:space-y-4 pt-3 sm:pt-6">
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5 sm:pb-3">
             <div className="flex items-center gap-2 sm:gap-2.5">
-              <Package className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400" />
+              <Package className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
               <div>
-                <h2 className="text-base sm:text-xl font-black text-white">Campus Essentials & Exam Pens</h2>
-                <p className="text-[11px] sm:text-xs text-slate-400">Exam-approved ball pens delivered straight to your hostel room</p>
+                <h2 className="text-sm sm:text-xl font-black text-white">Campus Essentials & Exam Pens</h2>
+                <p className="text-[10px] sm:text-xs text-slate-400">Exam-approved ball pens delivered straight to your hostel room</p>
               </div>
             </div>
             <Link
               to="/essentials"
-              className="text-xs sm:text-sm font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition-colors px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20"
+              className="text-xs sm:text-sm font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition-colors px-2.5 py-1.5 sm:px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 shrink-0"
             >
               <span>View All</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
             {essentialPens.map(pen => (
               <ProductCard key={pen.id} product={pen} />
             ))}

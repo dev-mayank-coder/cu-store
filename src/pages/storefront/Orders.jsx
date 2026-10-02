@@ -181,46 +181,42 @@ export default function Orders() {
         )}
 
         {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-800 pb-3 sm:pb-4">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3 sm:pb-4">
           <div>
-            <div className="flex items-center gap-2 sm:gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                My Orders
-              </h1>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-              Your private order history for Chandigarh University hostels
+            <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+              My Orders
+            </h1>
+            <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+              Hostel order history & status tracking
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <Link
-              to="/practical-files"
-              className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition-all shadow-md flex items-center gap-1.5 cursor-pointer min-h-[38px]"
-            >
-              <Package className="w-3.5 h-3.5" />
-              <span>Shop More</span>
-            </Link>
-          </div>
+          <Link
+            to="/practical-files"
+            className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition-all shadow-md flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>Shop More</span>
+          </Link>
         </div>
 
         {/* 4. Private Order Tracker Bar */}
-        <form onSubmit={handleTrackSubmit} className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
+        <form onSubmit={handleTrackSubmit} className="p-3 sm:p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row gap-2 sm:gap-2.5 items-stretch sm:items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-slate-400 shrink-0">
             <Search className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="text-[11px] font-medium text-slate-300">Sync previous orders:</span>
           </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
             <input
               type="text"
-              placeholder="Order ID (CU-NC-...) or Mobile"
+              placeholder="Order ID or Mobile number"
               value={trackInput}
               onChange={(e) => setTrackInput(e.target.value)}
-              className="px-3 py-2 sm:py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-base sm:text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 flex-1 sm:w-64"
+              className="min-w-0 flex-1 px-3 py-2 sm:py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-500 sm:w-64"
             />
             <button
               type="submit"
-              className="px-3.5 py-2 sm:py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition-all cursor-pointer shrink-0 min-h-[38px]"
+              className="px-3.5 py-2 sm:py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl transition-all cursor-pointer shrink-0 whitespace-nowrap min-h-[38px] active:scale-95 border border-slate-700/60"
             >
               Link Orders
             </button>
@@ -238,18 +234,18 @@ export default function Orders() {
           </div>
         )}
 
-        {/* 5. Filter Tabs: All, Paid, Delivered */}
+        {/* 5. Filter Tabs: All, In Delivery, Delivered */}
         <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 sm:mx-0 sm:px-0">
           {[
-            { id: 'all', label: 'My Orders', count: myOrders.length },
-            { id: 'paid', label: 'Paid / In Delivery', count: paidCount },
+            { id: 'all', label: 'All Orders', count: myOrders.length },
+            { id: 'paid', label: 'In Delivery', count: paidCount },
             { id: 'delivered', label: 'Delivered', count: deliveredCount },
           ].map(tab => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setFilterTab(tab.id)}
-              className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 sm:gap-2 shrink-0 ${
+              className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 filterTab === tab.id
                   ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
                   : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
@@ -446,7 +442,7 @@ export default function Orders() {
                             Campus Delivery Partner
                           </span>
                           <p className="font-bold text-white">
-                            {order.assignedRunner || ((order.customer?.hostel || '').toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)")}
+                            {order.assignedRunner || ((order.customer?.hostel || '').toLowerCase().includes('zakir') ? "Vinay (Zakir Runner)" : "Vinay (NC Runner)")}
                           </p>
                         </div>
                         <div>
@@ -468,10 +464,8 @@ export default function Orders() {
 
                       <div className="mt-2">
                         {(() => {
-                          const isZakir = (order.customer?.hostel || '').toLowerCase().includes('zakir');
-                          const isHimanshu = (order.assignedRunner || '').toLowerCase().includes('himanshu') || isZakir;
-                          const runnerFirstName = isHimanshu ? 'Himanshu' : 'Vinay';
-                          const runnerPhone = isHimanshu ? '0000000003' : '0000000002';
+                          const runnerFirstName = 'Vinay';
+                          const runnerPhone = '0000000002';
                           return (
                             <a
                               href={`https://wa.me/91${runnerPhone}?text=Hi%20${runnerFirstName},%20inquiring%20about%20my%20Chandigarh%20University%20order%20${order.id}`}

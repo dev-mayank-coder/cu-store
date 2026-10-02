@@ -608,6 +608,35 @@ export function CartProvider({ children }) {
     return () => clearInterval(interval);
   }, [deliveryInfo, myOrderIds]);
 
+  // Add-on item helper: Pens cannot be sold or checked out individually unless ordering 10 or more pens
+  const isPenItem = (item) => {
+    if (!item) return false;
+    const id = String(item.id || '');
+    const cat = String(item.category || '');
+    return id.startsWith('cu-pen') || cat === 'essentials';
+  };
+
+  const hasMainProduct = (items = cart) => {
+    if (!Array.isArray(items) || items.length === 0) return false;
+    return items.some(item => !isPenItem(item));
+  };
+
+  const getPenCount = (items = cart) => {
+    if (!Array.isArray(items)) return 0;
+    return items
+      .filter(isPenItem)
+      .reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+  };
+
+  // If cart only has pens, 10 or more pens are fully eligible to checkout!
+  // Restricted only when cart has NO main products AND less than 10 pens.
+  const isPenOnlyCart = (items = cart) => {
+    if (!Array.isArray(items) || items.length === 0) return false;
+    if (hasMainProduct(items)) return false;
+    const penCount = getPenCount(items);
+    return penCount < 10;
+  };
+
   const addToCart = (product, selectedOptions = {}, quantity = 1) => {
     const liveProduct = products?.find(p => p.id === product.id || (product.id === 'cu-file-practical' && p.id === 'cu-file-hardbound-gold')) || product;
     if (liveProduct.stock !== undefined && Number(liveProduct.stock) <= 0) {
@@ -715,6 +744,10 @@ export function CartProvider({ children }) {
           }
         ]);
 
+    if (isPenOnlyCart(orderItems)) {
+      throw new Error("Pens cannot be ordered alone unless ordering a minimum of 10 pens. Please add a Practical File, A4 Paper, or reach 10 pens.");
+    }
+
     const isSuperExpress = (info.deliverySlot || '').toLowerCase().includes('super') || (info.deliverySlot || '').toLowerCase().includes('express');
     const slotFee = isSuperExpress ? 10 : 0;
     const sub = paymentDetails.subtotal ?? (getSubtotal() || 40);
@@ -742,7 +775,7 @@ export function CartProvider({ children }) {
       paymentMethod: paymentDetails.method || "UPI (Instant)",
       paymentStatus: "Paid",
       paymentId: paymentDetails.paymentId || `UPI-TXN-${Date.now().toString().slice(-5)}`,
-      assignedRunner: hostelName.toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)"
+      assignedRunner: hostelName.toLowerCase().includes('zakir') ? "Vinay (Zakir Runner)" : "Vinay (NC Runner)"
     };
 
     setOrders(prev => {
@@ -841,7 +874,7 @@ export function CartProvider({ children }) {
       status: orderData.status || "pending",
       paymentMethod: orderData.paymentMethod || "Cash on Delivery",
       paymentStatus: orderData.paymentStatus || "Paid",
-      assignedRunner: orderData.assignedRunner || (hostelName.toLowerCase().includes('zakir') ? "Himanshu (Zakir Runner)" : "Vinay (NC Runner)")
+      assignedRunner: orderData.assignedRunner || (hostelName.toLowerCase().includes('zakir') ? "Vinay (Zakir Runner)" : "Vinay (NC Runner)")
     };
 
     setOrders(prev => [manualOrder, ...prev]);
@@ -1005,14 +1038,14 @@ export function CartProvider({ children }) {
     const now = new Date();
     const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     
-    // Rotating sample hostels: Zakir -> Himanshu, NC -> Vinay
+    // Rotating sample hostels: Zakir -> Vinay, NC -> Vinay
     const sampleLocations = [
-      { hostel: "Zakir A", room: "204", student: "Mayank Sharma", uid: "21BCS10452", runner: "Himanshu (Zakir Runner)" },
-      { hostel: "Zakir C", room: "312", student: "Aman Verma", uid: "22BCS10243", runner: "Himanshu (Zakir Runner)" },
+      { hostel: "Zakir A", room: "204", student: "Mayank Sharma", uid: "21BCS10452", runner: "Vinay (Zakir Runner)" },
+      { hostel: "Zakir C", room: "312", student: "Aman Verma", uid: "22BCS10243", runner: "Vinay (Zakir Runner)" },
       { hostel: "NC 1", room: "105", student: "Rohit Kumar", uid: "23BCS10891", runner: "Vinay (NC Runner)" },
       { hostel: "NC 3", room: "404", student: "Karan Singh", uid: "21BCS10564", runner: "Vinay (NC Runner)" },
       { hostel: "NC 11", room: "508", student: "Deepak Joshi", uid: "22BCS10377", runner: "Vinay (NC Runner)" },
-      { hostel: "Zakir B", room: "118", student: "Sahil Mehta", uid: "21BCS10912", runner: "Himanshu (Zakir Runner)" }
+      { hostel: "Zakir B", room: "118", student: "Sahil Mehta", uid: "21BCS10912", runner: "Vinay (Zakir Runner)" }
     ];
     const picked = sampleLocations[Math.floor(Math.random() * sampleLocations.length)];
     const orderId = generateOrderId(picked.hostel);
@@ -1163,6 +1196,10 @@ export function CartProvider({ children }) {
       myOrderIds,
       registerMyOrderId,
       trackOrder,
+      isPenItem,
+      hasMainProduct,
+      getPenCount,
+      isPenOnlyCart,
       storeSettings,
       announcementBanner: storeSettings?.announcementBanner || "⚡ Same-Day Room Drops Across All CU Hostels (Zakir, NC & South Campus) • Order Before 11 PM"
     }}>

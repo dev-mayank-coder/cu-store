@@ -17,6 +17,7 @@ export default function ProductCard({ product }) {
   const [isAdded, setIsAdded] = useState(false);
 
   const isOutOfStock = product.stock !== undefined && Number(product.stock) <= 0;
+  const isPen = product.id?.startsWith('cu-pen') || product.category === 'essentials';
 
   const handleOptionChange = (optionName, val) => {
     setSelectedOptions(prev => ({ ...prev, [optionName]: val }));
@@ -64,6 +65,11 @@ export default function ProductCard({ product }) {
               <span className="text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                 {product.department}
               </span>
+              {isPen && (
+                <span className="text-[10px] sm:text-[11px] font-bold text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
+                  Add-on Item
+                </span>
+              )}
               {isOutOfStock && (
                 <span className="text-[10px] sm:text-[11px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">
                   Not Available
@@ -89,11 +95,14 @@ export default function ProductCard({ product }) {
 
           {/* Dynamic Options (if any, like format or ruling type) */}
           {product.options && product.options.length > 0 && (
-            <div className="mt-2.5 sm:mt-3 space-y-1.5 sm:space-y-2 pt-2 border-t border-slate-800/80">
+            <div className="mt-2.5 sm:mt-3 space-y-1.5 pt-2 border-t border-slate-800/80">
               {product.options.map(opt => (
                 <div key={opt.name} className="text-xs">
-                  <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium mr-2">{opt.name}:</span>
-                  <div className="flex flex-wrap gap-1.5 mt-1">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium mb-1">
+                    <span>{opt.name}:</span>
+                    <span className="text-slate-200 font-bold">{selectedOptions[opt.name]}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
                     {opt.values.map(val => {
                       const isSelected = selectedOptions[opt.name] === val;
                       return (
@@ -101,10 +110,10 @@ export default function ProductCard({ product }) {
                           type="button"
                           key={val}
                           onClick={() => handleOptionChange(opt.name, val)}
-                          className={`text-[11px] px-2.5 py-1 rounded-md transition-all font-medium ${
+                          className={`text-xs px-3 py-1.5 rounded-lg transition-all font-semibold active:scale-95 cursor-pointer ${
                             isSelected
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
-                              : 'bg-slate-800/60 text-slate-400 border border-slate-700/60 hover:text-slate-200'
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/50 shadow-sm ring-1 ring-emerald-500/30'
+                              : 'bg-slate-800/70 text-slate-300 border border-slate-700/70 hover:text-white'
                           }`}
                         >
                           {val}
@@ -119,19 +128,23 @@ export default function ProductCard({ product }) {
         </div>
 
         {/* Price & Action */}
-        <div className="pt-2.5 sm:pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 sm:gap-3">
-          <div>
+        <div className="pt-2.5 sm:pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+          <div className="min-w-0">
             <div className="flex items-baseline gap-1 sm:gap-1.5">
               <span className="text-lg sm:text-xl font-extrabold text-white">₹{product.price}</span>
-              {product.originalPrice && (
+              {product.originalPrice && product.originalPrice > product.price && (
                 <span className="text-[11px] sm:text-xs text-slate-500 line-through font-medium">₹{product.originalPrice}</span>
               )}
             </div>
-            {discountPercent > 0 && (
-              <span className="text-[10px] font-bold text-emerald-400 block">
+            {isPen ? (
+              <span className="text-[10px] text-amber-400 font-medium block truncate">
+                Add-on • Min. 10 pens
+              </span>
+            ) : discountPercent > 0 ? (
+              <span className="text-[10px] font-bold text-emerald-400 block truncate">
                 Save {discountPercent}%
               </span>
-            )}
+            ) : null}
           </div>
 
           <button

@@ -5,6 +5,7 @@ import {
   Truck, Sparkles, MapPin, AlertCircle 
 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { useProducts } from '../../context/ProductContext';
 import { CU_HOSTELS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 import ProductImagePlaceholder from '../cards/ProductImagePlaceholder';
 import { prewarmBackend } from '../../utils/api';
@@ -23,16 +24,43 @@ export default function CartDrawer() {
     deliveryInfo,
     setDeliveryInfo,
     getHostelBlockCode,
-    storeSettings
+    storeSettings,
+    addToCart,
+    isPenOnlyCart,
+    isPenItem,
+    getPenCount
   } = useCart();
+  const { products } = useProducts();
 
   const navigate = useNavigate();
   const [validationError, setValidationError] = useState('');
+  const [selectedAddonColors, setSelectedAddonColors] = useState({});
 
   if (!isCartOpen) return null;
 
   const isStoreOpen = storeSettings?.isOpen !== false;
+  const penOnly = isPenOnlyCart();
+  const currentPenCount = getPenCount ? getPenCount() : 0;
+  const pensNeededFor10 = Math.max(1, 10 - currentPenCount);
+  const firstPenInCart = cart.find(isPenItem);
   const subtotal = getSubtotal();
+
+  // Priority add-on recommendations:
+  // #1 Priority is Hauser XO. If Hauser is not present (out of stock/already in cart), fallback to Elkos.
+  const hauserPen = (products || []).find(p => p.id === 'cu-pen-hauser-xo');
+  const elkosPen = (products || []).find(p => p.id === 'cu-pen-elkos-10');
+
+  const isHauserAvailable = hauserPen && 
+    (hauserPen.stock === undefined || Number(hauserPen.stock) > 0) && 
+    !cart.some(item => item.id === hauserPen.id);
+
+  const isElkosAvailable = elkosPen && 
+    (elkosPen.stock === undefined || Number(elkosPen.stock) > 0) && 
+    !cart.some(item => item.id === elkosPen.id);
+
+  const addonSuggestions = isHauserAvailable 
+    ? [hauserPen, isElkosAvailable ? elkosPen : null].filter(Boolean)
+    : (isElkosAvailable ? [elkosPen] : []);
   const savings = getSavings();
   const deliveryFee = getDeliveryFee();
   const total = getTotal();
@@ -40,6 +68,10 @@ export default function CartDrawer() {
   const handleCheckout = () => {
     if (!isStoreOpen) {
       setValidationError("Store is currently paused by campus administration. Orders will resume shortly.");
+      return;
+    }
+    if (penOnly) {
+      setValidationError("Pens cannot be delivered individually unless ordering at least 10 pens. Please add a Practical File, A4 Paper, or reach 10 pens.");
       return;
     }
     if (!deliveryInfo.hostel || !deliveryInfo.hostel.trim()) {
@@ -144,7 +176,14 @@ export default function CartDrawer() {
 
                   {/* Details */}
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-xs font-bold text-white truncate">{item.name}</h4>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="text-xs font-bold text-white truncate">{item.name}</h4>
+                      {isPenItem(item) && (
+                        <span className="text-[9px] font-bold text-amber-400 bg-amber-500/15 px-1.5 py-0.2 rounded border border-amber-500/30">
+                          Add-on
+                        </span>
+                      )}
+                    </div>
                     
                     {/* Selected Options tags */}
                     {item.selectedOptions && Object.keys(item.selectedOptions).length > 0 && (
@@ -201,6 +240,81 @@ export default function CartDrawer() {
                   </button>
                 </div>
               ))
+            )}
+
+            {/* Add-on Essentials Suggestions */}
+            {cart.length > 0 && !penOnly && addonSuggestions.length > 0 && (
+              <div className="pt-2">
+                <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Recommended Add-ons</span>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                      Exam Stationery
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    {addonSuggestions.map(addon => {
+                      const colorOptions = addon.options?.find(o => o.name === 'Color')?.values;
+                      const currentColor = selectedAddonColors[addon.id] || (colorOptions ? colorOptions[0] : null);
+
+                      return (
+                        <div 
+                          key={addon.id} 
+                          className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700/80 transition-all"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img 
+                              src={addon.image} 
+                              alt={addon.name} 
+                              className="w-11 h-11 rounded-xl object-cover bg-slate-950 border border-slate-800 shrink-0" 
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">{addon.name}</p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="text-xs font-black text-emerald-400">₹{addon.price}</span>
+                                {colorOptions && colorOptions.length > 1 && (
+                                  <div className="flex items-center gap-1">
+                                    {colorOptions.map(c => (
+                                      <button
+                                        type="button"
+                                        key={c}
+                                        onClick={() => setSelectedAddonColors(prev => ({ ...prev, [addon.id]: c }))}
+                                        className={`text-[9px] px-1.5 py-0.2 rounded font-semibold border transition-all cursor-pointer ${
+                                          currentColor === c 
+                                            ? 'bg-emerald-500/25 text-emerald-300 border-emerald-500/40 shadow-sm' 
+                                            : 'bg-slate-800 text-slate-400 border-slate-700/70 hover:text-white'
+                                        }`}
+                                      >
+                                        {c}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const opts = currentColor ? { Color: currentColor } : {};
+                              addToCart(addon, opts, 1);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0 flex items-center gap-1 shadow-sm"
+                          >
+                            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                            <span>Add</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             )}
           </div>
 
@@ -298,6 +412,57 @@ export default function CartDrawer() {
                 </div>
               </div>
 
+              {/* Pen-Only Add-on Warning */}
+              {penOnly && (
+                <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs space-y-2.5">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-300">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>Order Minimum Requirement</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-slate-300">
+                    Pens cannot be delivered individually unless ordering a minimum of <strong>10 pens</strong> (current: <span className="text-amber-400 font-bold">{currentPenCount}/10</span>). Add a Practical File or reach 10 pens to checkout.
+                  </p>
+                  <div className="space-y-2 pt-0.5">
+                    {/* 1. Highlighted Practical File (Primary CTA, No Price) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addToCart({
+                          id: 'cu-file-hardbound-gold',
+                          name: 'Practical File',
+                          price: 40,
+                          originalPrice: 60,
+                          category: 'practical-files',
+                          aspectRatio: '3:4',
+                          image: 'https://res.cloudinary.com/k3vvwvyx/image/upload/w_800,q_auto,f_auto/v1790629035/Gemini_Generated_Image_anzn3lanzn3lanzn_1.jpg',
+                          department: 'All Departments'
+                        }, {}, 1);
+                        setValidationError('');
+                      }}
+                      className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer shadow-lg shadow-emerald-500/25 ring-1 ring-emerald-400/40"
+                    >
+                      <Plus className="w-4 h-4 stroke-[3]" />
+                      <span>Add Practical File to Checkout</span>
+                    </button>
+
+                    {/* 2. In Bottom: Add X more pens to reach 10 */}
+                    {firstPenInCart && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateQuantity(firstPenInCart.cartItemId, firstPenInCart.quantity + pensNeededFor10);
+                          setValidationError('');
+                        }}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer border border-slate-700/80"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>Or add {pensNeededFor10} more to make 10 pens</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Store Closed Banner */}
               {!isStoreOpen && (
                 <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs space-y-2">
@@ -325,15 +490,23 @@ export default function CartDrawer() {
               <button
                 type="button"
                 onClick={handleCheckout}
-                disabled={!isStoreOpen}
+                disabled={!isStoreOpen || penOnly}
                 className={`w-full py-3.5 sm:py-4 rounded-xl font-black text-xs sm:text-sm shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 min-h-[46px] ${
-                  isStoreOpen 
-                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25 cursor-pointer' 
-                    : 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-90'
+                  penOnly
+                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-not-allowed'
+                    : isStoreOpen 
+                      ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25 cursor-pointer' 
+                      : 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed opacity-90'
                 }`}
               >
-                <span>{isStoreOpen ? 'Proceed to Hostel Checkout' : 'Store Closed (Orders Paused)'}</span>
-                {isStoreOpen && <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
+                <span>
+                  {penOnly 
+                    ? `Add File or Reach 10 Pens (${currentPenCount}/10)` 
+                    : isStoreOpen 
+                      ? 'Proceed to Hostel Checkout' 
+                      : 'Store Closed (Orders Paused)'}
+                </span>
+                {isStoreOpen && !penOnly && <ArrowRight className="w-4 h-4 stroke-[2.5]" />}
               </button>
             </div>
           )}

@@ -791,7 +791,7 @@ export const updateProductInSupabase = async (productId, priceOrObj, origPrice, 
       } else {
         const defaultName = productId.includes('hauser') 
           ? 'Hauser XO Ball Pen (Pack of 1)' 
-          : (productId.includes('elkos') ? 'Elkos 10 Blue Ball Pen (Pack of 1)' : productId);
+          : (productId.includes('elkos') ? 'Elkos Blue Ball Pen (Pack of 1)' : productId);
         const { data: insertedRows, error: insertErr } = await adminClient
           .from('products')
           .insert({

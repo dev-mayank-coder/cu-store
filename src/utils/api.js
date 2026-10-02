@@ -5,6 +5,9 @@
 
 export const getApiBaseUrl = () => {
   try {
+    if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      return 'http://localhost:5000';
+    }
     const envUrl = import.meta.env?.VITE_API_URL;
     if (envUrl && typeof envUrl === 'string' && envUrl.trim()) {
       return envUrl.trim().replace(/\/+$/, '');
@@ -128,7 +131,7 @@ export async function verifyRazorpayPaymentApi({
         keepalive: true,
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body,
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(4000)
       });
       const data = await res.json().catch(() => ({}));
 
@@ -145,7 +148,7 @@ export async function verifyRazorpayPaymentApi({
       if (res.status >= 400 && res.status < 500) break;
     } catch (err) {
       lastError = 'Unable to verify payment with server: ' + err.message;
-      if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 500));
+      if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 300));
     }
   }
 
@@ -162,7 +165,7 @@ export async function checkOrderStatusApi(orderId) {
     const res = await fetch(`${baseUrl}/api/check-order-status?order_id=${encodeURIComponent(orderId)}`, {
       method: 'GET',
       headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(6000)
+      signal: AbortSignal.timeout(3500)
     });
     if (res.ok) {
       return await res.json();

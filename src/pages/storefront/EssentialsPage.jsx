@@ -34,7 +34,7 @@ const DEFAULT_ESSENTIALS = [
   },
   {
     id: "cu-pen-elkos-10",
-    name: "Elkos 10 Blue Pen",
+    name: "Elkos Blue Pen",
     category: "essentials",
     department: "Stationery",
     price: 10,
@@ -42,11 +42,11 @@ const DEFAULT_ESSENTIALS = [
     rating: 4.8,
     reviewsCount: 215,
     stock: 300,
-    tag: "₹10 Blue Pen",
+    tag: "Blue Pen",
     badgeColor: "emerald",
     aspectRatio: "4:3",
     image: CLOUDINARY_ASSETS.elkos10,
-    description: "Classic smooth-flow Elkos 10 ball pen with fine 0.7mm tip and waterproof blue ink. Reliable everyday campus pen.",
+    description: "Classic smooth-flow Elkos ball pen with fine 0.7mm tip and waterproof blue ink. Reliable everyday campus pen.",
     options: [
       {
         name: "Color",
@@ -77,36 +77,24 @@ export default function EssentialsPage() {
   });
 
   return (
-    <div className="space-y-6 sm:space-y-8 pt-3 sm:pt-6 pb-32 sm:pb-24">
+    <div className="space-y-4 sm:space-y-6 pt-2 sm:pt-6 pb-28 sm:pb-24">
       {/* Top Header */}
-      <div className="max-w-4xl mx-auto px-3.5 sm:px-6 text-center space-y-2.5 sm:space-y-3">
-        <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[11px] sm:text-xs font-bold">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-1.5 sm:space-y-2.5">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] sm:text-xs font-bold">
           <Package className="w-3.5 h-3.5" />
           <span>Hostel Campus Essentials & Stationery</span>
         </div>
-        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+        <h1 className="text-xl sm:text-3xl font-black tracking-tight text-white">
           Stationery & Daily Essentials
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 max-w-xl mx-auto px-1">
-          Exam-ready ball pens, lab stationery, and daily hostel necessities delivered straight to your room at Chandigarh University.
+        <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
+          Exam-ready ball pens and daily hostel necessities delivered to your room at Chandigarh University.
         </p>
-
-        {/* Quick Highlights */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1">
-          {essentialsList.map(item => (
-            <span
-              key={item.id}
-              className="text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-300 shadow-sm"
-            >
-              {item.name}: <span className="text-emerald-400 font-extrabold">₹{item.price}</span>
-            </span>
-          ))}
-        </div>
       </div>
 
       {/* Product Cards Grid */}
-      <div className="max-w-5xl mx-auto px-3 sm:px-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-6">
           {essentialsList.map(product => (
             <ProductCard key={product.id} product={product} />
           ))}
@@ -114,34 +102,34 @@ export default function EssentialsPage() {
       </div>
 
       {/* Trust & Delivery Highlights */}
-      <div className="max-w-5xl mx-auto px-3 sm:px-6 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-xs pt-2 sm:pt-4">
-        <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 text-xs pt-2">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-2.5 sm:gap-3">
           <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
             <Clock className="w-4 h-4" />
           </div>
           <div>
-            <p className="font-bold text-white">Delivered in 35 Mins</p>
-            <p className="text-slate-400 text-[11px]">Direct to Zakir & NC hostel rooms</p>
+            <p className="font-bold text-white text-xs sm:text-sm">Delivered in 35 Mins</p>
+            <p className="text-slate-400 text-[10px] sm:text-[11px]">Direct to Zakir & NC hostel rooms</p>
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-2.5 sm:gap-3">
           <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400 shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <p className="font-bold text-white">100% Genuine Stationery</p>
-            <p className="text-slate-400 text-[11px]">Original Hauser & Elkos pens</p>
+            <p className="font-bold text-white text-xs sm:text-sm">100% Genuine Stationery</p>
+            <p className="text-slate-400 text-[10px] sm:text-[11px]">Original Hauser & Elkos pens</p>
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
+        <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center gap-2.5 sm:gap-3">
           <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0">
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div>
-            <p className="font-bold text-white">Instant Online Payment</p>
-            <p className="text-slate-400 text-[11px]">Razorpay UPI, QR & Cards</p>
+            <p className="font-bold text-white text-xs sm:text-sm">Instant Online Payment</p>
+            <p className="text-slate-400 text-[10px] sm:text-[11px]">Razorpay UPI, QR & Cards</p>
           </div>
         </div>
       </div>

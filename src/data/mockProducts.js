@@ -168,7 +168,7 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: "cu-pen-elkos-10",
-    name: "Elkos 10 Blue Pen",
+    name: "Elkos Blue Pen",
     category: "essentials",
     department: "Stationery",
     price: 10,
@@ -176,11 +176,11 @@ export const INITIAL_PRODUCTS = [
     rating: 4.8,
     reviewsCount: 215,
     stock: 300,
-    tag: "₹10 Blue Pen",
+    tag: "Blue Pen",
     badgeColor: "emerald",
     aspectRatio: "4:3",
     image: CLOUDINARY_ASSETS.elkos10,
-    description: "Classic smooth-flow Elkos 10 ball pen with fine 0.7mm tip and waterproof blue ink. Reliable everyday campus pen.",
+    description: "Classic smooth-flow Elkos ball pen with fine 0.7mm tip and waterproof blue ink. Reliable everyday campus pen.",
     options: [
       {
         name: "Color",
