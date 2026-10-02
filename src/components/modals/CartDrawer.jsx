@@ -7,6 +7,7 @@ import {
 import { useCart } from '../../context/CartContext';
 import { CU_HOSTELS, WHATSAPP_COMMUNITY_LINK } from '../../utils/constants';
 import ProductImagePlaceholder from '../cards/ProductImagePlaceholder';
+import { prewarmBackend } from '../../utils/api';
 
 export default function CartDrawer() {
   const { 
@@ -50,6 +51,7 @@ export default function CartDrawer() {
       return;
     }
     setValidationError('');
+    prewarmBackend();
     setIsCartOpen(false);
     navigate('/checkout');
   };

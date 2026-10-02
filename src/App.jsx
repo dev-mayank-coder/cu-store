@@ -13,8 +13,13 @@ import Checkout from './pages/storefront/Checkout';
 import Orders from './pages/storefront/Orders';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import StoreClosedAnnouncementModal from './components/modals/StoreClosedAnnouncementModal';
+import { prewarmBackend } from './utils/api';
 
 export default function App() {
+  React.useEffect(() => {
+    prewarmBackend();
+  }, []);
+
   return (
     <Router>
       <AuthProvider>

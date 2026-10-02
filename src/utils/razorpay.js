@@ -1,4 +1,4 @@
-import { createRazorpayOrderApi, verifyRazorpayPaymentApi } from './api';
+import { createRazorpayOrderApi, verifyRazorpayPaymentApi, checkOrderStatusApi } from './api';
 
 /**
  * Official Razorpay Standard Web Checkout Integration
@@ -66,7 +66,7 @@ export const loadRazorpayScript = () => {
  * Open Razorpay Standard Checkout Modal
  * 1. Rapidly creates order via backend or falls back to direct client checkout
  * 2. Opens Razorpay modal instantly
- * 3. Verifies payment on return
+ * 3. Verifies payment on return (with auto-recovery for mobile UPI app switching)
  */
 export const openRazorpayCheckout = async ({
   amount,
@@ -121,6 +121,7 @@ export const openRazorpayCheckout = async ({
   }
 
   const cleanPhone = (customerPhone || "9123456789").replace(/[^0-9]/g, "");
+  const formattedPhone = cleanPhone.length === 10 ? `+91${cleanPhone}` : cleanPhone;
   const cleanEmail = customerEmail || `${(uid || "student").toLowerCase().replace(/[^a-z0-9]/g, "")}@cuchd.in`;
 
   // 3. Configure Razorpay Standard Checkout Options
@@ -134,7 +135,7 @@ export const openRazorpayCheckout = async ({
     prefill: {
       name: customerName || "Chandigarh University Student",
       email: cleanEmail,
-      contact: cleanPhone.length === 10 ? `+91${cleanPhone}` : cleanPhone
+      contact: formattedPhone
     },
     notes: {
       hostel: hostel || "Hostel Drop",
@@ -147,7 +148,24 @@ export const openRazorpayCheckout = async ({
       backdrop_color: "rgba(9, 13, 22, 0.92)"
     },
     modal: {
-      ondismiss: function () {
+      ondismiss: async function () {
+        // When returning from UPI apps (FamPay, PhonePe, GPay), the modal may auto-dismiss.
+        // Confirm with backend before treating as dismissal.
+        if (orderId) {
+          try {
+            const status = await checkOrderStatusApi(orderId);
+            if (status.paid && onSuccess) {
+              onSuccess({
+                paymentId: status.paymentId,
+                orderId,
+                signature: '',
+                method: status.method ? `Razorpay (${status.method.toUpperCase()})` : "UPI (App Verified)",
+                paymentStatus: "Paid"
+              });
+              return;
+            }
+          } catch { /* proceed */ }
+        }
         if (onDismiss) onDismiss();
       },
       escape: true,
@@ -183,7 +201,23 @@ export const openRazorpayCheckout = async ({
             });
           }
         } else {
-          const verifyError = new Error("Payment signature mismatch: Verification failed.");
+          // Double check order status with backend before declaring mismatch
+          if (orderId) {
+            try {
+              const status = await checkOrderStatusApi(orderId);
+              if (status.paid && onSuccess) {
+                onSuccess({
+                  paymentId: status.paymentId || response.razorpay_payment_id,
+                  orderId,
+                  signature: '',
+                  method: status.method || "UPI",
+                  paymentStatus: "Paid"
+                });
+                return;
+              }
+            } catch { /* ignore */ }
+          }
+          const verifyError = new Error("Payment signature verification failed. If money was debited, your order will auto-sync.");
           if (onFailure) onFailure(verifyError);
         }
       } catch (verifyErr) {
@@ -200,7 +234,26 @@ export const openRazorpayCheckout = async ({
     const rzp = new window.Razorpay(options);
 
     // Handle payment.failed event
-    rzp.on("payment.failed", function (response) {
+    // Crucial for mobile UPI (FamPay, PhonePe, GPay):
+    // When users switch between apps, Razorpay modal sometimes fires a premature failure event.
+    // Verify payment with backend before showing error!
+    rzp.on("payment.failed", async function (response) {
+      if (orderId) {
+        try {
+          const status = await checkOrderStatusApi(orderId);
+          if (status.paid && onSuccess) {
+            onSuccess({
+              paymentId: status.paymentId,
+              orderId,
+              signature: '',
+              method: status.method ? `Razorpay (${status.method.toUpperCase()})` : "UPI (Auto-Recovered)",
+              paymentStatus: "Paid"
+            });
+            return;
+          }
+        } catch { /* ignore */ }
+      }
+
       const errorMsg = response?.error?.description || response?.error?.reason || "Payment was declined by bank or UPI app.";
       const error = new Error(errorMsg);
       error.details = response?.error;

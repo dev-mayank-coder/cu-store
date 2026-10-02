@@ -113,24 +113,28 @@ export default function Checkout() {
           const age = Date.now() - (pending.timestamp || 0);
           if (age < 15 * 60 * 1000 && pending.razorpayOrderId) {
             setIsRecovering(true);
-            const statusRes = await checkOrderStatusApi(pending.razorpayOrderId);
-            if (statusRes.paid && active) {
-              const newOrder = placeOrder({
-                paymentId: statusRes.paymentId,
-                orderId: pending.razorpayOrderId,
-                method: statusRes.method ? `Razorpay (${statusRes.method.toUpperCase()})` : 'UPI (Auto-Recovered)',
-                paymentStatus: 'Paid',
-                items: pending.cart,
-                deliveryInfo: pending.deliveryInfo,
-                cuOrderId: pending.cuOrderId,
-                subtotal: pending.subtotal,
-                totalAmount: pending.total
-              });
+            for (let i = 0; i < 3; i++) {
+              if (!active) break;
+              const statusRes = await checkOrderStatusApi(pending.razorpayOrderId);
+              if (statusRes.paid && active) {
+                const newOrder = placeOrder({
+                  paymentId: statusRes.paymentId,
+                  orderId: pending.razorpayOrderId,
+                  method: statusRes.method ? `Razorpay (${statusRes.method.toUpperCase()})` : 'UPI (Auto-Recovered)',
+                  paymentStatus: 'Paid',
+                  items: pending.cart,
+                  deliveryInfo: pending.deliveryInfo,
+                  cuOrderId: pending.cuOrderId,
+                  subtotal: pending.subtotal,
+                  totalAmount: pending.total
+                });
 
-              localStorage.removeItem('cu_pending_checkout');
-              try { confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch { /* ignore */ }
-              navigate(`/orders?success=${newOrder.id}`, { replace: true });
-              return;
+                localStorage.removeItem('cu_pending_checkout');
+                try { confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch { /* ignore */ }
+                navigate(`/orders?success=${newOrder.id}`, { replace: true });
+                return;
+              }
+              if (i < 2) await new Promise(r => setTimeout(r, 1200));
             }
           }
         }
@@ -146,6 +150,53 @@ export default function Checkout() {
       active = false;
     };
   }, [searchParams, placeOrder, navigate]);
+
+  // 3. Background app-switch auto check (when student returns from FamPay / GPay / PhonePe without tab reload)
+  useEffect(() => {
+    let checking = false;
+    const handleReturnToApp = async () => {
+      if (document.visibilityState === 'visible' && !checking) {
+        const saved = localStorage.getItem('cu_pending_checkout');
+        if (!saved) return;
+        try {
+          const pending = JSON.parse(saved);
+          if (pending?.razorpayOrderId && Date.now() - (pending.timestamp || 0) < 15 * 60 * 1000) {
+            checking = true;
+            // Short delay to allow payment network sync
+            await new Promise(r => setTimeout(r, 600));
+            const status = await checkOrderStatusApi(pending.razorpayOrderId);
+            if (status.paid) {
+              localStorage.removeItem('cu_pending_checkout');
+              const newOrder = placeOrder({
+                paymentId: status.paymentId,
+                orderId: pending.razorpayOrderId,
+                method: status.method ? `Razorpay (${status.method.toUpperCase()})` : 'UPI (App Verified)',
+                paymentStatus: 'Paid',
+                items: pending.cart,
+                deliveryInfo: pending.deliveryInfo,
+                cuOrderId: pending.cuOrderId,
+                subtotal: pending.subtotal,
+                totalAmount: pending.total
+              });
+              try { confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } }); } catch { /* ignore */ }
+              navigate(`/orders?success=${newOrder.id}`, { replace: true });
+            }
+          }
+        } catch (err) {
+          console.warn('Visibility return check error:', err);
+        } finally {
+          checking = false;
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleReturnToApp);
+    window.addEventListener('focus', handleReturnToApp);
+    return () => {
+      document.removeEventListener('visibilitychange', handleReturnToApp);
+      window.removeEventListener('focus', handleReturnToApp);
+    };
+  }, [placeOrder, navigate]);
 
   // Ensure default slot is regular delivery if not selected or legacy slot
   const currentSlotId = (deliveryInfo.deliverySlot || '').toLowerCase().includes('super') || (deliveryInfo.deliverySlot || '').toLowerCase().includes('express') 

@@ -3,17 +3,6 @@
  * Official Razorpay Standard Checkout & Verification Client
  */
 
-const fetchWithTimeout = async (url, options = {}, timeoutMs = 12000) => {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-};
-
 export const getApiBaseUrl = () => {
   try {
     const envUrl = import.meta.env?.VITE_API_URL;
@@ -35,7 +24,7 @@ export function prewarmBackend() {
     fetch(`${baseUrl}/api/health`, {
       method: 'GET',
       headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(3500)
+      signal: AbortSignal.timeout(5000)
     }).catch(() => {});
   } catch {
     /* ignore */
@@ -48,10 +37,11 @@ export function prewarmBackend() {
 export async function checkBackendHealth() {
   const baseUrl = getApiBaseUrl();
   try {
-    const res = await fetchWithTimeout(`${baseUrl}/api/health`, {
+    const res = await fetch(`${baseUrl}/api/health`, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' }
-    }, 3000);
+      headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(3000)
+    });
     if (res.ok) {
       const data = await res.json();
       return { online: true, ...data };
@@ -64,7 +54,7 @@ export async function checkBackendHealth() {
 
 /**
  * Call Backend to create official Razorpay Order ID
- * Endpoint: POST /api/create-order (with fallback to /api/create-razorpay-order)
+ * Endpoint: POST /api/create-order
  */
 export async function createRazorpayOrderApi({ amount, items, deliverySlot, receipt, notes = {} }) {
   const baseUrl = getApiBaseUrl();
@@ -80,26 +70,15 @@ export async function createRazorpayOrderApi({ amount, items, deliverySlot, rece
   };
 
   try {
-    let res = await fetchWithTimeout(`${baseUrl}/api/create-order`, {
+    const res = await fetch(`${baseUrl}/api/create-order`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
       },
-      body: JSON.stringify(payload)
-    }, 4500);
-
-    if (res.status === 404) {
-      // Fallback to alias if /api/create-order not found
-      res = await fetchWithTimeout(`${baseUrl}/api/create-razorpay-order`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      }, 4500);
-    }
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10000)
+    });
 
     const data = await res.json().catch(() => ({}));
 
@@ -142,14 +121,15 @@ export async function verifyRazorpayPaymentApi({
   const body = JSON.stringify({ razorpay_order_id, razorpay_payment_id, razorpay_signature });
   let lastError = 'Unable to verify payment with server.';
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const res = await fetchWithTimeout(`${baseUrl}/api/verify-payment`, {
+      const res = await fetch(`${baseUrl}/api/verify-payment`, {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body
-      }, 12000);
+        body,
+        signal: AbortSignal.timeout(8000)
+      });
       const data = await res.json().catch(() => ({}));
 
       if (res.ok && data.success && data.verified) {
@@ -165,7 +145,7 @@ export async function verifyRazorpayPaymentApi({
       if (res.status >= 400 && res.status < 500) break;
     } catch (err) {
       lastError = 'Unable to verify payment with server: ' + err.message;
-      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)));
+      if (attempt < 1) await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
 
@@ -179,10 +159,11 @@ export async function checkOrderStatusApi(orderId) {
   if (!orderId) return { success: false, paid: false };
   const baseUrl = getApiBaseUrl();
   try {
-    const res = await fetchWithTimeout(`${baseUrl}/api/check-order-status?order_id=${encodeURIComponent(orderId)}`, {
+    const res = await fetch(`${baseUrl}/api/check-order-status?order_id=${encodeURIComponent(orderId)}`, {
       method: 'GET',
-      headers: { 'Accept': 'application/json' }
-    }, 6000);
+      headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(6000)
+    });
     if (res.ok) {
       return await res.json();
     }
