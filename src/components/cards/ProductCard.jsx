@@ -16,11 +16,14 @@ export default function ProductCard({ product }) {
   });
   const [isAdded, setIsAdded] = useState(false);
 
+  const isOutOfStock = product.stock !== undefined && Number(product.stock) <= 0;
+
   const handleOptionChange = (optionName, val) => {
     setSelectedOptions(prev => ({ ...prev, [optionName]: val }));
   };
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addToCart(product, selectedOptions, 1);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1500);
@@ -33,7 +36,7 @@ export default function ProductCard({ product }) {
   return (
     <div className="bg-slate-900/70 backdrop-blur-sm rounded-2xl border border-slate-800 hover:border-slate-700/80 transition-all duration-300 hover:shadow-xl hover:shadow-emerald-950/20 flex flex-col h-full overflow-hidden group">
       {/* Product Image with exact Aspect Ratio */}
-      <div className="p-2.5 sm:p-3 pb-0">
+      <div className="p-2.5 sm:p-3 pb-0 relative">
         <ProductImagePlaceholder
           src={product.image}
           alt={product.name}
@@ -43,6 +46,13 @@ export default function ProductCard({ product }) {
           badgeColor={product.badgeColor}
           badge={product.department !== "All Departments" ? product.department.split(' ')[0] : null}
         />
+        {isOutOfStock && (
+          <div className="absolute inset-x-2.5 sm:inset-x-3 top-2.5 sm:top-3 bottom-0 bg-slate-950/70 backdrop-blur-[2px] rounded-xl flex items-center justify-center z-10 pointer-events-none">
+            <span className="bg-rose-500/90 text-white font-extrabold text-[11px] sm:text-xs px-3 py-1 rounded-full uppercase tracking-wider shadow-lg border border-rose-400/40">
+              Out of Stock
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Body Content */}
@@ -50,9 +60,16 @@ export default function ProductCard({ product }) {
         <div>
           {/* Category & Rating */}
           <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
-            <span className="text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-              {product.department}
-            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                {product.department}
+              </span>
+              {isOutOfStock && (
+                <span className="text-[10px] sm:text-[11px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">
+                  Out of Stock
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-1 text-amber-400 font-semibold text-xs">
               <Star className="w-3.5 h-3.5 fill-amber-400" />
               <span>{product.rating}</span>
@@ -119,14 +136,19 @@ export default function ProductCard({ product }) {
 
           <button
             type="button"
+            disabled={isOutOfStock}
             onClick={handleAddToCart}
-            className={`flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer min-h-[40px] shrink-0 ${
-              isAdded
-                ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30'
-                : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/30'
+            className={`flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all shadow-md min-h-[40px] shrink-0 ${
+              isOutOfStock
+                ? 'bg-slate-800/90 text-slate-500 border border-slate-700/60 cursor-not-allowed'
+                : isAdded
+                  ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30 active:scale-95 cursor-pointer'
+                  : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/30 active:scale-95 cursor-pointer'
             }`}
           >
-            {isAdded ? (
+            {isOutOfStock ? (
+              <span>Out of Stock</span>
+            ) : isAdded ? (
               <>
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
                 <span>Added!</span>

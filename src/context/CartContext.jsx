@@ -610,6 +610,9 @@ export function CartProvider({ children }) {
 
   const addToCart = (product, selectedOptions = {}, quantity = 1) => {
     const liveProduct = products?.find(p => p.id === product.id || (product.id === 'cu-file-practical' && p.id === 'cu-file-hardbound-gold')) || product;
+    if (liveProduct.stock !== undefined && Number(liveProduct.stock) <= 0) {
+      return;
+    }
     const currentPrice = Number(liveProduct.price) || Number(product.price) || 40;
     const currentOrigPrice = liveProduct.originalPrice !== undefined ? Number(liveProduct.originalPrice) : (product.originalPrice !== undefined ? Number(product.originalPrice) : currentPrice);
 

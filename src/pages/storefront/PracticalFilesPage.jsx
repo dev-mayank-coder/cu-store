@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   Sparkles, ShieldCheck, Check, ShoppingBag, 
-  Clock, Award, CheckCircle2, RotateCw
+  Clock, Award, CheckCircle2, RotateCw, AlertCircle
 } from 'lucide-react';
 import ProductImagePlaceholder from '../../components/cards/ProductImagePlaceholder';
 import { useCart } from '../../context/CartContext';
@@ -24,10 +24,12 @@ export default function PracticalFilesPage() {
   const [isAdded, setIsAdded] = useState(false);
   const [isBook3DRotated, setIsBook3DRotated] = useState(false);
 
+  const isOutOfStock = baseProduct.stock !== undefined && Number(baseProduct.stock) <= 0;
   const currentPrice = baseProduct.price;
   const originalPrice = baseProduct.originalPrice || Math.round(currentPrice * 1.35);
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     const item = {
       id: baseProduct.id || 'cu-file-hardbound-gold',
       name: "Practical File",
@@ -143,9 +145,20 @@ export default function PracticalFilesPage() {
               
               <div className="space-y-4 sm:space-y-6">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm text-emerald-400 font-bold mb-1.5 sm:mb-2">
-                    <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    <span>In Stock • Ready for Campus Hostel Dispatch</span>
+                  <div className={`inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-bold mb-1.5 sm:mb-2 ${
+                    isOutOfStock ? 'text-rose-400' : 'text-emerald-400'
+                  }`}>
+                    {isOutOfStock ? (
+                      <>
+                        <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        <span>Out of Stock • Temporarily Unavailable</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        <span>In Stock • Ready for Campus Hostel Dispatch</span>
+                      </>
+                    )}
                   </div>
                   <h2 className="text-2xl sm:text-4xl font-black text-white leading-tight">
                     Practical File
@@ -169,37 +182,44 @@ export default function PracticalFilesPage() {
 
                   <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
                     {/* Quantity Stepper */}
-                    <div className="flex items-center gap-2 sm:gap-3 bg-slate-900 border border-slate-700/80 rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        className="text-slate-400 hover:text-white font-black text-base px-1 cursor-pointer transition-colors"
-                        title="Decrease quantity"
-                      >
-                        -
-                      </button>
-                      <span className="text-xs sm:text-sm font-black text-white min-w-[20px] text-center">{quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => setQuantity(quantity + 1)}
-                        className="text-slate-400 hover:text-white font-black text-base px-1 cursor-pointer transition-colors"
-                        title="Increase quantity"
-                      >
-                        +
-                      </button>
-                    </div>
+                    {!isOutOfStock && (
+                      <div className="flex items-center gap-2 sm:gap-3 bg-slate-900 border border-slate-700/80 rounded-xl sm:rounded-2xl px-3 sm:px-4 py-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                          className="text-slate-400 hover:text-white font-black text-base px-1 cursor-pointer transition-colors"
+                          title="Decrease quantity"
+                        >
+                          -
+                        </button>
+                        <span className="text-xs sm:text-sm font-black text-white min-w-[20px] text-center">{quantity}</span>
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(quantity + 1)}
+                          className="text-slate-400 hover:text-white font-black text-base px-1 cursor-pointer transition-colors"
+                          title="Increase quantity"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
 
                     {/* Add to Cart Button */}
                     <button
                       type="button"
+                      disabled={isOutOfStock}
                       onClick={handleAddToCart}
-                      className={`flex-1 sm:flex-initial px-4 sm:px-8 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${
-                        isAdded
-                          ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30'
-                          : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25'
+                      className={`flex-1 sm:flex-initial px-4 sm:px-8 py-3 sm:py-3.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm shadow-xl transition-all flex items-center justify-center gap-2 min-h-[44px] ${
+                        isOutOfStock
+                          ? 'bg-slate-800 text-slate-500 border border-slate-700/50 cursor-not-allowed shadow-none'
+                          : isAdded
+                            ? 'bg-emerald-500 text-slate-950 shadow-emerald-500/30 active:scale-95 cursor-pointer'
+                            : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-emerald-500/25 active:scale-95 cursor-pointer'
                       }`}
                     >
-                      {isAdded ? (
+                      {isOutOfStock ? (
+                        <span>Out of Stock</span>
+                      ) : isAdded ? (
                         <>
                           <Check className="w-4 h-4 stroke-[3]" />
                           <span>Added to Cart!</span>
