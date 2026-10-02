@@ -129,13 +129,6 @@ export default function Navbar() {
           >
             <Package className="w-4 h-4" />
             <span>Essentials</span>
-            <span className={`text-[9px] uppercase px-1.5 py-0.2 rounded font-extrabold border ${
-              isEssentialsActive 
-                ? 'bg-slate-950/20 text-slate-950 border-slate-950/20' 
-                : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
-            }`}>
-              Soon
-            </span>
           </Link>
 
           <Link

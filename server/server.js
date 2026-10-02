@@ -149,7 +149,9 @@ const DEFAULT_CATALOG_PRICES = {
   'cu-paper-50': 45,
   'cu-paper-100': 80,
   'cu-paper-250': 175,
-  'cu-paper-500': 329
+  'cu-paper-500': 329,
+  'cu-pen-hauser-xo': 10,
+  'cu-pen-elkos-10': 10
 };
 
 const PRODUCT_INVENTORY_MAP = {
@@ -158,7 +160,9 @@ const PRODUCT_INVENTORY_MAP = {
   'cu-paper-50': 103,
   'cu-paper-100': 104,
   'cu-paper-250': 105,
-  'cu-paper-500': 106
+  'cu-paper-500': 106,
+  'cu-pen-hauser-xo': 107,
+  'cu-pen-elkos-10': 108
 };
 
 // Returns authoritative product price from Supabase or catalog defaults

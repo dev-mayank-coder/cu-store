@@ -10,7 +10,9 @@ const DEFAULT_PRODUCTS = {
   'cu-paper-50': { price: 45, originalPrice: 60, stock: 120, name: '50 A4 Sheets' },
   'cu-paper-100': { price: 80, originalPrice: 100, stock: 100, name: '100 A4 Sheets' },
   'cu-paper-250': { price: 175, originalPrice: 200, stock: 80, name: '250 A4 Sheets' },
-  'cu-paper-500': { price: 329, originalPrice: 399, stock: 60, name: '500 A4 Sheets' }
+  'cu-paper-500': { price: 329, originalPrice: 399, stock: 60, name: '500 A4 Sheets' },
+  'cu-pen-hauser-xo': { price: 10, originalPrice: 10, stock: 250, name: 'Hauser XO Ball Pen' },
+  'cu-pen-elkos-10': { price: 10, originalPrice: 10, stock: 300, name: 'Elkos 10 Blue Pen' }
 };
 
 const PRODUCT_INVENTORY_MAP = {
@@ -19,7 +21,9 @@ const PRODUCT_INVENTORY_MAP = {
   'cu-paper-50': 103,
   'cu-paper-100': 104,
   'cu-paper-250': 105,
-  'cu-paper-500': 106
+  'cu-paper-500': 106,
+  'cu-pen-hauser-xo': 107,
+  'cu-pen-elkos-10': 108
 };
 
 export default async function handler(req, res) {

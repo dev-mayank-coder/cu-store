@@ -135,6 +135,64 @@ export const INITIAL_PRODUCTS = [
       "75 GSM high-opacity paper (no bleed-through)",
       "Zero printer jams guaranteed"
     ]
+  },
+
+  // SECTION 3: HOSTEL ESSENTIALS & PENS
+  {
+    id: "cu-pen-hauser-xo",
+    name: "Hauser XO Ball Pen",
+    category: "essentials",
+    department: "Stationery",
+    price: 10,
+    originalPrice: 10,
+    rating: 4.9,
+    reviewsCount: 340,
+    stock: 250,
+    tag: "₹10 Exam Pen",
+    badgeColor: "blue",
+    aspectRatio: "4:3",
+    image: CLOUDINARY_ASSETS.hauserXO,
+    description: "Smooth German fluid ink ball pen with comfortable matte grip for fast, fatigue-free exam writing. Available in Blue, Black, and Red.",
+    options: [
+      {
+        name: "Color",
+        values: ["Blue", "Black", "Red"]
+      }
+    ],
+    features: [
+      "Ultra-smooth German fluid ink technology",
+      "Choice of Blue, Black, and Red ink",
+      "Soft-touch matte grip for long exams",
+      "Approved for all university exam answer sheets"
+    ]
+  },
+  {
+    id: "cu-pen-elkos-10",
+    name: "Elkos 10 Blue Pen",
+    category: "essentials",
+    department: "Stationery",
+    price: 10,
+    originalPrice: 10,
+    rating: 4.8,
+    reviewsCount: 215,
+    stock: 300,
+    tag: "₹10 Blue Pen",
+    badgeColor: "emerald",
+    aspectRatio: "4:3",
+    image: CLOUDINARY_ASSETS.elkos10,
+    description: "Classic smooth-flow Elkos 10 ball pen with fine 0.7mm tip and waterproof blue ink. Reliable everyday campus pen.",
+    options: [
+      {
+        name: "Color",
+        values: ["Blue"]
+      }
+    ],
+    features: [
+      "Fine 0.7mm Swiss ball tip",
+      "Waterproof smudge-free blue ink",
+      "Long-lasting high-capacity refill",
+      "Delivered to your hostel in 35 mins"
+    ]
   }
 ];
 

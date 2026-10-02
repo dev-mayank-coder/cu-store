@@ -34,7 +34,7 @@ export default function Footer() {
               <li><Link to="/practical-files" className="hover:text-emerald-400 transition-colors">Practical Files</Link></li>
               <li><Link to="/blank-a4-sheets" className="hover:text-emerald-400 transition-colors">A4 Paper Reams</Link></li>
               <li><Link to="/printx" className="hover:text-emerald-400 transition-colors">PrintX (Soon)</Link></li>
-              <li><Link to="/essentials" className="hover:text-emerald-400 transition-colors">Essentials (Soon)</Link></li>
+              <li><Link to="/essentials" className="hover:text-emerald-400 transition-colors">Essentials & Pens</Link></li>
             </ul>
           </div>
 

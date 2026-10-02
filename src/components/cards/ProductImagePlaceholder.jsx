@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { FileText, Package, Layers, Sparkles, Image as ImageIcon } from 'lucide-react';
+import { FileText, Package, Layers, Sparkles, PenTool, Image as ImageIcon } from 'lucide-react';
 
 export default function ProductImagePlaceholder({ 
   src, 
@@ -138,13 +138,13 @@ export default function ProductImagePlaceholder({
             </div>
           )}
 
-          {category === 'stationery' && (
+          {(category === 'stationery' || category === 'essentials') && (
             <div className="relative z-10 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-              <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700 shadow-xl flex items-center gap-2">
-                <FileText className="w-8 h-8 text-sky-400" />
+              <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700 shadow-xl flex items-center gap-2.5">
+                <PenTool className="w-8 h-8 text-sky-400" />
                 <div className="text-left">
-                  <p className="text-[10px] font-bold text-sky-300 uppercase tracking-wide">LAB ESSENTIALS</p>
-                  <p className="text-[9px] text-slate-400">Protective Sleeves</p>
+                  <p className="text-[10px] font-bold text-sky-300 uppercase tracking-wide">CAMPUS STATIONERY</p>
+                  <p className="text-[9px] text-slate-400">Exam & Daily Pens</p>
                 </div>
               </div>
             </div>

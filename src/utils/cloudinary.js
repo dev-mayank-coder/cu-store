@@ -21,6 +21,10 @@ export const CLOUDINARY_ASSETS = {
   // Blank A4 250 Sheets Half Ream
   paper250: 'https://res.cloudinary.com/k3vvwvyx/image/upload/f_auto,q_auto/250',
   // Blank A4 500 Sheets Full Ream
-  paper500: 'https://res.cloudinary.com/k3vvwvyx/image/upload/f_auto,q_auto/500'
+  paper500: 'https://res.cloudinary.com/k3vvwvyx/image/upload/f_auto,q_auto/500',
+  // Hauser XO Ball Pen (Blue, Black, Red)
+  hauserXO: 'https://www.rapiddeliveryservices.in/uploads/webp/xo_ball_pen_blue_34274-.webp',
+  // Elkos 10 Blue Pen
+  elkos10: 'https://elkospens.com/image/product/better-pns-v12.jpg'
 };
 

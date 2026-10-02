@@ -22,7 +22,9 @@ export default async function handler(req, res) {
       'cu-paper-50': 45,
       'cu-paper-100': 80,
       'cu-paper-250': 175,
-      'cu-paper-500': 329
+      'cu-paper-500': 329,
+      'cu-pen-hauser-xo': 10,
+      'cu-pen-elkos-10': 10
     };
 
     const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';
