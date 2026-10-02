@@ -151,7 +151,7 @@ export default function PracticalFilesPage() {
                     {isOutOfStock ? (
                       <>
                         <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                        <span>Out of Stock • Temporarily Unavailable</span>
+                        <span>Not Available • Temporarily Out of Stock</span>
                       </>
                     ) : (
                       <>
@@ -218,7 +218,7 @@ export default function PracticalFilesPage() {
                       }`}
                     >
                       {isOutOfStock ? (
-                        <span>Out of Stock</span>
+                        <span>Not Available</span>
                       ) : isAdded ? (
                         <>
                           <Check className="w-4 h-4 stroke-[3]" />

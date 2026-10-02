@@ -49,7 +49,7 @@ export default function ProductCard({ product }) {
         {isOutOfStock && (
           <div className="absolute inset-x-2.5 sm:inset-x-3 top-2.5 sm:top-3 bottom-0 bg-slate-950/70 backdrop-blur-[2px] rounded-xl flex items-center justify-center z-10 pointer-events-none">
             <span className="bg-rose-500/90 text-white font-extrabold text-[11px] sm:text-xs px-3 py-1 rounded-full uppercase tracking-wider shadow-lg border border-rose-400/40">
-              Out of Stock
+              Not Available
             </span>
           </div>
         )}
@@ -66,7 +66,7 @@ export default function ProductCard({ product }) {
               </span>
               {isOutOfStock && (
                 <span className="text-[10px] sm:text-[11px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">
-                  Out of Stock
+                  Not Available
                 </span>
               )}
             </div>
@@ -147,7 +147,7 @@ export default function ProductCard({ product }) {
             }`}
           >
             {isOutOfStock ? (
-              <span>Out of Stock</span>
+              <span>Not Available</span>
             ) : isAdded ? (
               <>
                 <Check className="w-3.5 h-3.5 stroke-[3]" />
