@@ -122,12 +122,16 @@ export default async function handler(req, res) {
             stock: numStock != null ? numStock : undefined,
             updatedAt: new Date().toISOString()
           });
-          await supabase.from('inventory').update({
-            current: numStock != null ? numStock : 0,
-            min_threshold: numPrice,
-            status: statusPayload,
-            updated_at: new Date().toISOString()
-          }).eq('id', invId).catch(() => {});
+          try {
+            await supabase.from('inventory').update({
+              current: numStock != null ? numStock : 0,
+              min_threshold: numPrice,
+              status: statusPayload,
+              updated_at: new Date().toISOString()
+            }).eq('id', invId);
+          } catch (invErr) {
+            console.warn("Inventory table sync warning:", invErr);
+          }
         }
       } catch (err) {
         console.error("Error in /api/products update:", err);

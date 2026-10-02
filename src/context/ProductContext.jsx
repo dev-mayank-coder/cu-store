@@ -114,8 +114,18 @@ export function ProductProvider({ children }) {
       } catch { /* ignore */ }
     };
 
-    const interval = setInterval(syncProducts, 3000);
-    return () => clearInterval(interval);
+    window.addEventListener('focus', syncProducts);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncProducts();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    const interval = setInterval(syncProducts, 2000);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncProducts);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, []);
 
   // 2. Realtime Supabase PostgreSQL listener: broadcast price/stock updates to all users instantly
