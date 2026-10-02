@@ -683,7 +683,7 @@ export const PRODUCT_INVENTORY_MAP = {
  */
 export const fetchProductsFromSupabase = async () => {
   // 1. Direct Supabase Cloud Database Query is the Primary Source of Truth
-  const client = getSupabase();
+  const client = getSupabaseAdmin() || getSupabase();
   if (client) {
     try {
       const { data: prodData, error: prodErr } = await client.from('products').select('*');
@@ -701,6 +701,25 @@ export const fetchProductsFromSupabase = async () => {
     } catch (err) {
       console.warn("Direct Supabase product fetch error:", err);
     }
+
+    // Fallback: check shared inventory table
+    try {
+      const validIds = Object.values(PRODUCT_INVENTORY_MAP);
+      const { data: invData, error: invErr } = await client.from('inventory').select('*').in('id', validIds);
+      if (!invErr && Array.isArray(invData) && invData.length > 0) {
+        const overrides = {};
+        invData.forEach(row => {
+          let parsed = {};
+          try { parsed = JSON.parse(row.status); } catch { parsed = {}; }
+          overrides[row.name] = {
+            price: parsed.price !== undefined ? Number(parsed.price) : Number(row.min_threshold),
+            originalPrice: parsed.originalPrice !== undefined ? Number(parsed.originalPrice) : undefined,
+            stock: row.current !== undefined ? Number(row.current) : (parsed.stock !== undefined ? Number(parsed.stock) : undefined)
+          };
+        });
+        if (Object.keys(overrides).length > 0) return overrides;
+      }
+    } catch { /* ignore */ }
   }
 
   // 2. Fallback to API if Supabase client not directly reachable

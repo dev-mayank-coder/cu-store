@@ -17,15 +17,15 @@ export function ProductProvider({ children }) {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return INITIAL_PRODUCTS.map(initial => {
-            const found = parsed.find(p => p.id === initial.id);
-            if (!found) return initial;
+          return INITIAL_PRODUCTS.map(canonical => {
+            const found = parsed.find(p => p.id === canonical.id);
+            if (!found) return canonical;
             return {
-              ...initial,
-              price: found.price !== undefined ? found.price : initial.price,
-              originalPrice: found.originalPrice !== undefined ? found.originalPrice : initial.originalPrice,
-              stock: found.stock !== undefined ? found.stock : initial.stock,
-              image: initial.image // Canonical Cloudinary image asset
+              ...canonical,
+              price: found.price !== undefined ? Number(found.price) : canonical.price,
+              originalPrice: found.originalPrice !== undefined ? Number(found.originalPrice) : canonical.originalPrice,
+              stock: found.stock !== undefined ? Number(found.stock) : canonical.stock,
+              image: canonical.image
             };
           });
         }
@@ -45,19 +45,17 @@ export function ProductProvider({ children }) {
         const overrides = await fetchProductsFromSupabase();
         if (overrides && Object.keys(overrides).length > 0 && isMounted) {
           setProducts(prev => {
-            const updated = prev.map(p => {
-              const ov = overrides[p.id];
-              const canonical = INITIAL_PRODUCTS.find(init => init.id === p.id);
-              if (ov) {
-                return {
-                  ...p,
-                  image: canonical ? canonical.image : p.image,
-                  price: ov.price !== undefined ? ov.price : p.price,
-                  originalPrice: ov.originalPrice !== undefined ? ov.originalPrice : p.originalPrice,
-                  stock: ov.stock !== undefined ? ov.stock : p.stock
-                };
-              }
-              return canonical ? { ...p, image: canonical.image } : p;
+            const updated = INITIAL_PRODUCTS.map(canonical => {
+              const existing = prev.find(p => p.id === canonical.id);
+              const ov = overrides[canonical.id];
+              return {
+                ...canonical,
+                ...(existing || {}),
+                image: canonical.image,
+                price: ov?.price !== undefined ? Number(ov.price) : (existing?.price ?? canonical.price),
+                originalPrice: ov?.originalPrice !== undefined ? Number(ov.originalPrice) : (existing?.originalPrice ?? canonical.originalPrice),
+                stock: ov?.stock !== undefined ? Number(ov.stock) : (existing?.stock ?? canonical.stock)
+              };
             });
             try {
               localStorage.setItem('cu_products_override', JSON.stringify(updated));
@@ -84,18 +82,25 @@ export function ProductProvider({ children }) {
         if (overrides && Object.keys(overrides).length > 0) {
           setProducts(prev => {
             let changed = false;
-            const updated = prev.map(p => {
-              const ov = overrides[p.id];
-              if (ov && (ov.price !== p.price || ov.stock !== p.stock || ov.originalPrice !== p.originalPrice)) {
+            const updated = INITIAL_PRODUCTS.map(canonical => {
+              const existing = prev.find(p => p.id === canonical.id);
+              const ov = overrides[canonical.id];
+              const nextPrice = ov?.price !== undefined ? Number(ov.price) : (existing?.price ?? canonical.price);
+              const nextOrig = ov?.originalPrice !== undefined ? Number(ov.originalPrice) : (existing?.originalPrice ?? canonical.originalPrice);
+              const nextStock = ov?.stock !== undefined ? Number(ov.stock) : (existing?.stock ?? canonical.stock);
+
+              if (!existing || existing.price !== nextPrice || existing.stock !== nextStock || existing.originalPrice !== nextOrig) {
                 changed = true;
-                return {
-                  ...p,
-                  price: ov.price !== undefined ? ov.price : p.price,
-                  originalPrice: ov.originalPrice !== undefined ? ov.originalPrice : p.originalPrice,
-                  stock: ov.stock !== undefined ? ov.stock : p.stock
-                };
               }
-              return p;
+
+              return {
+                ...canonical,
+                ...(existing || {}),
+                image: canonical.image,
+                price: nextPrice,
+                originalPrice: nextOrig,
+                stock: nextStock
+              };
             });
             if (changed) {
               try {
