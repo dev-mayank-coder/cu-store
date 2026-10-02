@@ -673,7 +673,9 @@ export const PRODUCT_INVENTORY_MAP = {
   'cu-paper-50': 103,
   'cu-paper-100': 104,
   'cu-paper-250': 105,
-  'cu-paper-500': 106
+  'cu-paper-500': 106,
+  'cu-pen-hauser-xo': 107,
+  'cu-pen-elkos-10': 108
 };
 
 /**
@@ -765,23 +767,44 @@ export const updateProductInSupabase = async (productId, priceOrObj, origPrice, 
 
       if (!prodErr && Array.isArray(updatedRows) && updatedRows.length > 0) {
         directUpdated = true;
+      } else {
+        const defaultName = productId.includes('hauser') 
+          ? 'Hauser XO Ball Pen (Pack of 1)' 
+          : (productId.includes('elkos') ? 'Elkos 10 Blue Ball Pen (Pack of 1)' : productId);
+        const { data: insertedRows, error: insertErr } = await adminClient
+          .from('products')
+          .insert({
+            id: productId,
+            name: defaultName,
+            category: productId.includes('pen') ? 'essentials' : 'general',
+            department: 'All Departments',
+            ...updateData
+          })
+          .select();
+        if (!insertErr && Array.isArray(insertedRows) && insertedRows.length > 0) {
+          directUpdated = true;
+        }
       }
 
       // Also update inventory fallback
-      const invId = PRODUCT_INVENTORY_MAP[productId] || 100;
-      const statusPayload = JSON.stringify({
-        price: numPrice,
-        originalPrice: numOrig != null ? numOrig : undefined,
-        stock: numStock != null ? numStock : undefined,
-        updatedAt: new Date().toISOString()
-      });
+      const invId = PRODUCT_INVENTORY_MAP[productId];
+      if (invId) {
+        const statusPayload = JSON.stringify({
+          price: numPrice,
+          originalPrice: numOrig != null ? numOrig : undefined,
+          stock: numStock != null ? numStock : undefined,
+          updatedAt: new Date().toISOString()
+        });
 
-      await adminClient.from('inventory').update({
-        current: numStock != null ? numStock : 0,
-        min_threshold: numPrice,
-        status: statusPayload,
-        updated_at: new Date().toISOString()
-      }).eq('id', invId).catch(() => {});
+        await adminClient.from('inventory').upsert({
+          id: invId,
+          name: productId,
+          current: numStock != null ? numStock : 0,
+          min_threshold: numPrice,
+          status: statusPayload,
+          updated_at: new Date().toISOString()
+        }).catch(() => {});
+      }
     } catch (err) {
       console.warn("Direct Supabase update attempt notice:", err);
     }
