@@ -464,8 +464,9 @@ export default function Orders() {
 
                       <div className="mt-2">
                         {(() => {
-                          const runnerFirstName = 'Vinay';
-                          const runnerPhone = '0000000002';
+                          const runnerFirstName = import.meta.env?.VITE_RUNNER_NAME || 'Runner';
+                          const runnerPhone = (import.meta.env?.VITE_RUNNER_PHONE || '').replace(/\D/g, '');
+                          if (!runnerPhone) return null;
                           return (
                             <a
                               href={`https://wa.me/91${runnerPhone}?text=Hi%20${runnerFirstName},%20inquiring%20about%20my%20Chandigarh%20University%20order%20${order.id}`}

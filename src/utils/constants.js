@@ -12,5 +12,6 @@ export const CU_HOSTELS = [
   }
 ];
 // Student Help & Community Links
-export const WHATSAPP_COMMUNITY_LINK = "https://chat.whatsapp.com/your-community-invite";
+export const WHATSAPP_COMMUNITY_LINK =
+  import.meta.env?.VITE_WHATSAPP_COMMUNITY_LINK || "https://chat.whatsapp.com/your-community-invite";
 

@@ -27,21 +27,22 @@ export default async function handler(req, res) {
       'cu-pen-elkos-10': 10
     };
 
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';
-    const SERVICE_KEY = 'your_supabase_service_role_key_here';
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || SERVICE_KEY;
-    try {
-      const { createClient } = await import('@supabase/supabase-js');
-      const sbClient = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
-      const { data: dbProds } = await sbClient.from('products').select('id, price');
-      if (Array.isArray(dbProds) && dbProds.length > 0) {
-        dbProds.forEach(p => {
-          if (p.id && p.price != null) {
-            catalogPrices[p.id] = Number(p.price);
-          }
-        });
-      }
-    } catch { /* fallback to catalog */ }
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '';
+    if (supabaseUrl && supabaseKey) {
+      try {
+        const { createClient } = await import('@supabase/supabase-js');
+        const sbClient = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } });
+        const { data: dbProds } = await sbClient.from('products').select('id, price');
+        if (Array.isArray(dbProds) && dbProds.length > 0) {
+          dbProds.forEach(p => {
+            if (p.id && p.price != null) {
+              catalogPrices[p.id] = Number(p.price);
+            }
+          });
+        }
+      } catch { /* fallback to catalog */ }
+    }
 
     if (Array.isArray(items) && items.length > 0) {
       let computedSubtotal = 0;

@@ -127,8 +127,8 @@ function initRazorpayClient(keyId = currentRazorpayKeyId, keySecret = currentRaz
 }
 initRazorpayClient();
 
-const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || 'your_supabase_service_role_key_here';
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY || '';
 
 let supabaseClient = null;
 if (supabaseUrl && supabaseKey) {
@@ -769,21 +769,36 @@ app.get(
 // Authentication & Verification Endpoint (Manager & Admin)
 // ==============================================================================
 app.post('/api/auth/verify', (req, res) => {
+  const adminUser = (process.env.ADMIN_USERNAME || 'admin').toLowerCase().trim();
+  const adminPass = (process.env.ADMIN_PASSWORD || '').trim();
+  const managerUser = (process.env.MANAGER_USERNAME || 'manager').toLowerCase().trim();
+  const managerPass = (process.env.MANAGER_PASSWORD || '').trim();
+
+  if (!adminPass && !managerPass) {
+    return res.status(503).json({ success: false, error: 'Staff authentication is not configured on the server.' });
+  }
+
   const { username = '', password = '' } = req.body || {};
   const u = String(username).toLowerCase().trim();
   const p = String(password).trim();
 
-  const isUserValid = ['admin', 'manager', 'manager@cu-store.in', 'cu-manager', 'admin', 'superadmin', 'sandeep', 'admin-001'].includes(u);
-  const isPassValid = ['change_me_admin_pass', 'change_me_manager_pass', 'change_me_demo_pass', 'change_me_admin_pass_2', 'admin', 'superadmin', 'manager'].includes(p);
+  const safeEq = (a, b) => {
+    const ba = Buffer.from(a, 'utf8');
+    const bb = Buffer.from(b, 'utf8');
+    return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
+  };
 
-  if (isUserValid && isPassValid) {
+  const isAdmin = Boolean(adminPass) && u === adminUser && safeEq(p, adminPass);
+  const isManager = Boolean(managerPass) && u === managerUser && safeEq(p, managerPass);
+
+  if (isAdmin || isManager) {
     const token = crypto.createHmac('sha256', SESSION_SECRET).update(`${u}:${Date.now()}`).digest('hex');
     return res.json({
       success: true,
       token,
       user: {
-        id: u.includes('admin') || u === 'superadmin' || u === 'admin' ? 'usr_admin_01' : 'usr_mgr_01',
-        name: u === 'admin' ? 'admin Admin' : (u.includes('admin') || u === 'superadmin' ? 'Master Administrator' : 'CU Store Manager'),
+        id: isAdmin ? 'usr_admin_01' : 'usr_mgr_01',
+        name: isAdmin ? 'Master Administrator' : 'CU Store Manager',
         role: 'admin',
         username: u
       }

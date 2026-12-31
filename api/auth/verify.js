@@ -1,6 +1,12 @@
 import crypto from 'crypto';
 
-const SESSION_SECRET = process.env.SESSION_SECRET || 'change-me-session-secret';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -15,21 +21,33 @@ export default async function handler(req, res) {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
   }
 
+  const adminUser = (process.env.ADMIN_USERNAME || 'admin').toLowerCase().trim();
+  const adminPass = (process.env.ADMIN_PASSWORD || '').trim();
+  const managerUser = (process.env.MANAGER_USERNAME || 'manager').toLowerCase().trim();
+  const managerPass = (process.env.MANAGER_PASSWORD || '').trim();
+
+  if (!adminPass && !managerPass) {
+    return res.status(503).json({
+      success: false,
+      error: 'Staff authentication is not configured on the server (set ADMIN_PASSWORD).'
+    });
+  }
+
   const { username = '', password = '' } = req.body || {};
   const u = String(username).toLowerCase().trim();
   const p = String(password).trim();
 
-  const isUserValid = ['admin', 'manager', 'manager@cu-store.in', 'cu-manager', 'admin', 'superadmin', 'sandeep', 'admin-001'].includes(u);
-  const isPassValid = ['change_me_admin_pass', 'change_me_manager_pass', 'change_me_demo_pass', 'change_me_admin_pass_2', 'admin', 'superadmin', 'manager'].includes(p);
+  const isAdmin = Boolean(adminPass) && u === adminUser && safeEqual(p, adminPass);
+  const isManager = Boolean(managerPass) && u === managerUser && safeEqual(p, managerPass);
 
-  if (isUserValid && isPassValid) {
+  if (isAdmin || isManager) {
     const token = crypto.createHmac('sha256', SESSION_SECRET).update(`${u}:${Date.now()}`).digest('hex');
     return res.status(200).json({
       success: true,
       token,
       user: {
-        id: u.includes('admin') || u === 'superadmin' || u === 'admin' ? 'usr_admin_01' : 'usr_mgr_01',
-        name: u === 'admin' ? 'admin Admin' : (u.includes('admin') || u === 'superadmin' ? 'Master Administrator' : 'CU Store Manager'),
+        id: isAdmin ? 'usr_admin_01' : 'usr_mgr_01',
+        name: isAdmin ? 'Master Administrator' : 'CU Store Manager',
         role: 'admin',
         username: u
       }

@@ -14,9 +14,8 @@ export const STORAGE_KEYS = {
   STATUS: 'cu_supabase_status'
 };
 
-export const DEFAULT_SUPABASE_URL = 'https://your-project.supabase.co';
-export const DEFAULT_SUPABASE_ANON_KEY = 'your_supabase_anon_key_here';
-export const DEFAULT_SUPABASE_SERVICE_KEY = 'your_supabase_service_role_key_here';
+export const DEFAULT_SUPABASE_URL = '';
+export const DEFAULT_SUPABASE_ANON_KEY = '';
 
 export const cleanToken = (token) => {
   if (!token || typeof token !== 'string') return '';
@@ -39,10 +38,9 @@ export const isJwtValid = (token) => {
 export const getSupabaseUrl = () => {
   try {
     const envUrl = cleanToken(import.meta.env?.VITE_SUPABASE_URL);
-    if (envUrl && envUrl.startsWith('http') && envUrl.includes('your-project')) return envUrl.replace(/\/+$/, '');
+    if (envUrl && envUrl.startsWith('http')) return envUrl.replace(/\/+$/, '');
     const saved = cleanToken(localStorage.getItem(STORAGE_KEYS.URL));
-    if (saved && saved.startsWith('http') && saved.includes('your-project')) return saved.replace(/\/+$/, '');
-    if (saved && !saved.includes('your-project')) localStorage.removeItem(STORAGE_KEYS.URL);
+    if (saved && saved.startsWith('http')) return saved.replace(/\/+$/, '');
   } catch { /* ignore */ }
   return DEFAULT_SUPABASE_URL;
 };
@@ -97,27 +95,8 @@ export const getSupabase = () => {
   }
 };
 
-let adminClientInstance = null;
-export const getSupabaseAdmin = () => {
-  const url = getSupabaseUrl();
-  const envKey = cleanToken(import.meta.env?.VITE_SUPABASE_SERVICE_ROLE_KEY);
-  const key = (envKey && isJwtValid(envKey)) ? envKey : DEFAULT_SUPABASE_SERVICE_KEY;
-  if (!url || !key) return null;
-  if (adminClientInstance) return adminClientInstance;
-
-  try {
-    adminClientInstance = createClient(url, key, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    });
-    return adminClientInstance;
-  } catch (err) {
-    console.warn("Could not create Supabase admin client:", err);
-    return null;
-  }
-};
+// Service-role clients must never be exposed in browser bundles; backend API routes handle privileged writes.
+export const getSupabaseAdmin = () => null;
 
 export const saveSupabaseConfig = (url, anonKey) => {
   try {

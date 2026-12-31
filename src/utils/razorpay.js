@@ -18,7 +18,7 @@ export const getRazorpayKey = () => {
   } catch {
     /* ignore */
   }
-  return "rzp_test_your_key_id";
+  return "";
 };
 
 export const setRazorpayKey = (key) => {
