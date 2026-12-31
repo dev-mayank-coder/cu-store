@@ -2,7 +2,7 @@
 
 Full-stack campus e-commerce platform built for **Chandigarh University (CU)** students, featuring a mobile-first student storefront, a real-time operations & inventory admin portal, Razorpay checkout with server-side signature verification, and live Supabase cloud synchronization.
 
----
+----
 
 ## Architecture
 
