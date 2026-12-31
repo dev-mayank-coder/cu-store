@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/admin/orders", "destination": "/api/orders" },
+    { "source": "/api/orders/(.*)", "destination": "/api/orders" },
+    { "source": "/api/products/(.*)", "destination": "/api/products" },
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

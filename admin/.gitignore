@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment variables and sensitive secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+
+.DS_Store
