@@ -20,6 +20,9 @@ dist-ssr
 server/.env
 server/.env.*
 !server/.env.example
+admin/.env
+admin/.env.*
+!admin/.env.example
 server/*-data.json
 *.pem
 *.key
